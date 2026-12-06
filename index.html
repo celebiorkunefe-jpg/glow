@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#110f15">
+<title>Glow Lamba</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: gece odası; arayüz sessiz, ışık konuşur.
+   IDEA: uygulama, lambanın durduğu oda köşesidir; ışık duvarlara gerçekten vurur.
+   PICTURE: perspektifli köşe, piksel piksel yanan lamba, her yüksekliğin kendi rengiyle boyanan duvarlar ve zemin.
+   COLOUR+TYPE: grafit-mürdüm duvarlar, tek vurgu lambanın o anki ışığı; Onest.
+   LAYOUT: telefonda oda üstte, kontroller altta; geniş ekranda oda solda sabit, kontroller sağda. */
+:root{color-scheme:dark;--bg:#110f15;--p1:#19161f;--p2:#211d29;--line:#2d2836;--ink:#f4f0f8;--mute:#9b93a8;--glow:255,140,60;--acc:rgb(var(--glow));--r:20px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Onest,-apple-system,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+#artbg,#artsh{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+#artbg{z-index:-2;background:var(--artbase,#110f15);overflow:hidden}
+#artbg i{position:absolute;left:50%;top:40%;width:160vmax;height:160vmax;margin:-80vmax 0 0 -80vmax;background:center/cover no-repeat;filter:blur(80px) saturate(1.7);opacity:.8;will-change:transform;animation:spin 70s linear infinite}
+#artbg i+i{left:30%;top:75%;opacity:.6;animation-duration:95s;animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+#artsh{z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.12),rgba(0,0,0,.36) 55%,rgba(0,0,0,.58))}
+html{background:var(--bg)}body{background:transparent}
+body.art #artbg{opacity:1}body.art #artsh{opacity:1}html:has(body.art){background:var(--artbase)}
+body.art .card,body.art .li,body.art .fx,body.art .search,body.art .chip:not(.on){background:rgba(25,22,31,.62);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-color:#ffffff1a}
+body.art .room{background:transparent}body.art .room svg.walls{opacity:.5}body.art .info{background:linear-gradient(transparent,rgba(0,0,0,.45) 70%)}body.art .hdr{background:linear-gradient(rgba(0,0,0,.25),transparent)}body.art .tabs{background:rgba(20,18,26,.55)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="artbg" aria-hidden="true"><i></i><i></i></div><div id="artsh" aria-hidden="true"></div>
+
+<style>
+.shell{max-width:600px;margin:0 auto;padding:0 0 calc(100px + env(safe-area-inset-bottom))}
+.stage{padding:0}
+.ctrls{padding:0 16px}
+@media(min-width:960px){.shell{max-width:1120px;display:grid;grid-template-columns:minmax(380px,460px) minmax(0,580px);gap:40px;justify-content:center;padding:24px 24px 110px}
+.stage{position:sticky;top:24px;align-self:start}.ctrls{padding:0}.room{border-radius:28px}
+.tabs{left:max(24px,calc(50% - 536px));transform:none;width:min(460px,calc(50% - 44px));bottom:24px}}
+.room{position:relative;height:clamp(420px,62svh,600px);overflow:hidden;background:var(--bg);isolation:isolate}
+.room svg.walls{position:absolute;inset:0;width:100%;height:100%}
+#light{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen;filter:blur(10px);transform:scale(1.04)}
+.lamp{position:absolute;left:50%;top:12%;bottom:21.5%;width:9px;transform:translateX(-50%);border-radius:5px;background:#050406;box-shadow:0 0 0 1px #ffffff12,0 0 22px 2px rgba(var(--glow),.45);overflow:hidden}
+.lamp canvas{width:100%;height:100%;display:block;filter:saturate(1.15)}
+.foot{position:absolute;left:50%;bottom:calc(21.5% - 9px);width:54px;height:12px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at 50% 30%,#3a3444,#16131b 70%);box-shadow:0 3px 6px #000a}
+.hdr{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 30px;background:linear-gradient(#110f15cc,transparent);z-index:2}
+.hdr h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;flex:1}
+.pill{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:#d8d1e2;background:#ffffff10;border:1px solid #ffffff14;height:34px;padding:0 12px;border-radius:17px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.pill i{width:7px;height:7px;border-radius:50%;background:#6b6475}.pill i.on{background:#4ade80;box-shadow:0 0 8px #4ade80}
+.cbtn{height:34px;padding:0 14px;border-radius:17px;background:var(--ink);color:var(--bg);font-weight:700;font-size:14px}
+.info{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:14px;padding:60px 18px 18px;background:linear-gradient(transparent,#0d0b10ee 70%);z-index:2}
+.info div{flex:1}
+.info small{display:block;font-size:13px;color:var(--mute);font-weight:500;margin-bottom:2px}
+.info b{display:block;font-size:clamp(24px,6.6vw,32px);line-height:1.08;font-weight:700;letter-spacing:-.025em;text-wrap:balance}
+.pw{width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;background:#ffffff0d;border:1px solid #ffffff1f;color:var(--mute);transition:.3s;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.pw svg{width:26px;height:26px}
+.pw.on{color:#120f16;background:var(--acc);border-color:transparent;box-shadow:0 0 0 6px rgba(var(--glow),.16),0 0 40px rgba(var(--glow),.5)}
+</style>
+<div class="shell">
+<div class="stage">
+<section class="room" aria-label="Lambanın canlı önizlemesi">
+  <svg class="walls" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="wl" x1="0" x2="1"><stop offset="0" stop-color="#0f0d13"/><stop offset="1" stop-color="#1a1620"/></linearGradient>
+      <linearGradient id="wr" x1="1" x2="0"><stop offset="0" stop-color="#121016"/><stop offset="1" stop-color="#1e1a25"/></linearGradient>
+      <linearGradient id="fl" y1="0" y2="1"><stop offset="0" stop-color="#16131a"/><stop offset="1" stop-color="#0a090c"/></linearGradient>
+    </defs>
+    <polygon points="0,0 50,0 50,78.5 0,90" fill="url(#wl)"/>
+    <polygon points="50,0 100,0 100,90 50,78.5" fill="url(#wr)"/>
+    <polygon points="0,90 50,78.5 100,90 100,100 0,100" fill="url(#fl)"/>
+    <path d="M50 0V78.5M0 90L50 78.5L100 90" stroke="#08070a" stroke-width=".35" fill="none" vector-effect="non-scaling-stroke"/>
+  </svg>
+  <canvas id="light" width="72" height="96"></canvas>
+  <div class="lamp"><canvas id="lp" width="1" height="60"></canvas></div>
+  <span class="foot"></span>
+  <header class="hdr">
+    <h1>Glow</h1>
+    <span class="pill"><i id="dot"></i><span id="stx">Bağlı değil</span></span>
+    <button class="cbtn" id="cbtn">Bağlan</button>
+  </header>
+  <div class="info">
+    <div><small id="nowk">Sabit renk</small><b id="nown">Gün batımı</b></div>
+    <button class="pw on" id="pw" aria-label="Lambayı aç veya kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
+  </div>
+</section>
+</div>
+
+<style>
+.card{background:var(--p1);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0;display:grid;gap:12px}
+.brc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:16px}
+.brc svg{width:20px;height:20px;color:var(--mute)}.brc .big{width:24px;height:24px}
+.brc output{font-weight:700;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
+.lbl{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);font-weight:500;margin-bottom:4px}
+.lbl output{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:transparent;margin:0;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--acc) var(--p),var(--line) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-9px;border-radius:50%;background:#fff;box-shadow:0 2px 10px #000a}
+input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:10px;border-radius:5px;background:var(--acc)}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff}
+.demo{font-size:14px;color:var(--mute);margin:12px 2px 0}
+.demo b{color:var(--ink);font-weight:600}
+</style>
+<div class="ctrls">
+<div class="card brc">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 4v1.5M12 18.5V20M4 12h1.5M18.5 12H20"/></svg>
+  <input type="range" id="bri" min="5" max="255" value="180" aria-label="Parlaklık">
+  <output id="briv">70%</output>
+</div>
+<p class="demo" id="demo"><b>Önizleme modu.</b> Lamba bağlı değil; yaptığın her şey odadaki önizlemede görünür. Bağlanmak için Bağlan'a dokun.</p>
+
+<style>
+.pane{display:none;padding-top:6px;animation:in .25s ease}.pane.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+h2{font-size:21px;margin:24px 2px 10px;font-weight:700;letter-spacing:-.02em}
+h2+p.sub{margin:-6px 2px 12px;color:var(--mute);font-size:14px}
+.wheelc{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:14px;padding:20px 16px}
+#wh{width:min(300px,76vw);aspect-ratio:1;border-radius:50%;touch-action:none;box-shadow:0 0 0 6px var(--p2),0 0 60px rgba(var(--glow),.25)}
+.cur{display:flex;align-items:center;gap:10px;font-weight:600}
+.cur i{width:22px;height:22px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px rgba(var(--glow),.6)}
+.cur span{color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:10px}
+.sw button{aspect-ratio:1;border-radius:16px;position:relative;box-shadow:inset 0 0 0 1px #ffffff1a}
+.sw button.sel::after{content:"";position:absolute;inset:-4px;border-radius:19px;border:2px solid #fff}
+.wh button{aspect-ratio:auto;height:56px;border-radius:14px;color:#1a1520;font-weight:600;font-size:13px;display:flex;align-items:flex-end;padding:8px 10px}
+.wh{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kel::-webkit-slider-runnable-track{background:linear-gradient(90deg,#ffa757,#ffd6aa,#fff4ea,#dde8ff)!important}
+.kel::-moz-range-track{background:linear-gradient(90deg,#ffa757,#ffd6aa,#fff4ea,#dde8ff)}.kel::-moz-range-progress{background:transparent}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:-4px}
+</style>
+<section class="pane on" id="p-renk">
+  <div class="card wheelc">
+    <canvas id="wh" width="560" height="560" aria-label="Renk çarkı, sürükleyerek renk seç"></canvas>
+    <div class="cur"><i></i><b id="curn">Gün batımı</b><span id="curh">#ff6e19</span></div>
+  </div>
+  <h2>Hazır renkler</h2>
+  <div class="sw" id="sws"></div>
+  <h2>Beyaz ışık</h2>
+  <div class="sw wh" id="whs"></div>
+  <div class="card">
+    <div><div class="lbl"><span>Renk sıcaklığı</span><output id="kv">4000 K</output></div><input type="range" id="kel" class="kel" min="2700" max="6500" step="100" value="4000" aria-label="Renk sıcaklığı"></div>
+    <div class="ends"><span>Mum ışığı</span><span>Gün ışığı</span></div>
+  </div>
+</section>
+
+<style>
+.search{width:100%;height:46px;border-radius:14px;background:var(--p1);border:1px solid var(--line);padding:0 14px 0 42px;font-size:16px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239b93a8' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:20px;background-position:13px center}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0;scrollbar-width:none;margin:0 -16px;padding-inline:16px}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;background:var(--p1);border:1px solid var(--line);font-size:14px;font-weight:500;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:10px}
+.fx{position:relative;text-align:left;background:var(--p1);border:1px solid var(--line);border-radius:16px;padding:7px 7px 10px;display:flex;flex-direction:column;gap:9px;transition:border-color .2s}
+canvas.pv{display:block;width:100%;height:38px;border-radius:10px;background:#000;image-rendering:auto}
+.fx .nm{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;font-size:14px;font-weight:500;line-height:1.25;padding:0 0 0 4px}
+.fx.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset,0 0 24px rgba(var(--glow),.15)}
+.fav{flex:none;width:28px;height:28px;margin:-5px -2px -6px 0;display:grid;place-items:center;border-radius:50%;color:#ffffff40;font-size:16px}
+.fav.on{color:#ffd84a}
+.empty{color:var(--mute);padding:24px 2px}
+.tg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tg .chip{width:100%;height:42px;border-radius:12px}
+.sticky{position:sticky;top:0;z-index:3;background:linear-gradient(var(--bg) 85%,transparent);margin:0 -16px;padding:10px 16px 0}
+@media(min-width:960px){.sticky{margin:0;padding-inline:0}.chips{margin:0;padding-inline:0}}
+</style>
+<section class="pane" id="p-efekt">
+  <div class="sticky">
+    <input class="search" id="q" type="search" placeholder="Efekt ara: dalga, ateş, mor…" aria-label="Efekt ara">
+    <div class="chips" id="cats"></div>
+  </div>
+  <div class="card" id="fxctl">
+    <div class="step" id="fxstep"><button class="chip" id="fxp" aria-label="Önceki efekt">‹</button><span><span id="fxn">1 / 146</span><small>Lambanın kendi efektleri arasında gez</small></span><button class="chip" id="fxnx" aria-label="Sonraki efekt">›</button></div>
+    <div><div class="lbl"><span>Hız</span><output id="spv">5</output></div><input type="range" id="sp" min="1" max="10" value="5" aria-label="Hız"></div>
+    <div id="lenw"><div class="lbl"><span>Işık boyu</span><output id="lnv">30</output></div><input type="range" id="ln" min="1" max="150" value="30" aria-label="Işık boyu"></div>
+    <div class="tg"><button class="chip" id="dirb">Yukarı akar</button><button class="chip" id="pauseb">Duraklat</button><button class="chip" id="loopb">Sırayla değiş</button></div>
+  </div>
+  <div class="grid" id="fxg"></div>
+</section>
+
+<style>
+.list{display:grid;gap:8px}
+.li{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:14px;background:var(--p1);border:1px solid var(--line);border-radius:16px;padding:8px 12px 8px 8px;text-align:left;min-height:58px;width:100%}
+.li canvas.pv{height:40px}
+.li b{font-weight:600;display:block;line-height:1.25}.li small{color:var(--mute);font-size:13px;display:block}
+.li.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.li .x{color:var(--mute);width:36px;height:36px;font-size:22px;display:grid;place-items:center}
+.feat{position:relative;overflow:hidden;padding:0;gap:0}
+.feat .art{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;padding:16px}
+.cover{width:96px;height:96px;border-radius:12px;background:linear-gradient(135deg,#1db95433,#2d2836);display:grid;place-items:center;box-shadow:0 8px 24px #0008;overflow:hidden}
+.cover img{width:100%;height:100%;object-fit:cover}
+.cover svg{width:40px;height:40px;color:#1db954}
+.feat h3,.mod h3{margin:0;font-size:19px;font-weight:700;letter-spacing:-.015em}
+.feat p,.mod p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.pal{display:flex;gap:6px;margin-top:10px}.pal i{width:26px;height:26px;border-radius:8px;box-shadow:inset 0 0 0 1px #ffffff1a}
+.feat .act{padding:0 16px 16px;display:grid;gap:10px}
+.go{height:48px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:700;width:100%;font-size:16px}
+.run .go{background:var(--acc);color:#120f16}
+.ghost{background:var(--p2);color:var(--ink)}
+details{border-top:1px solid var(--line);padding:12px 16px}
+summary{cursor:pointer;color:var(--mute);font-weight:500;font-size:14px}
+details ol{padding-left:20px;margin:10px 0;font-size:14px;color:#d6cfe0}details li{margin:6px 0}
+.field{width:100%;height:46px;border-radius:12px;background:var(--bg);border:1px solid var(--line);padding:0 12px;font-size:16px}
+code{background:var(--p2);padding:2px 6px;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+.meters{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;height:56px;align-items:end}
+.meters i{display:block;border-radius:6px;background:var(--acc);height:6%;transition:height .08s}
+.mlab{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:12px;color:var(--mute);text-align:center;margin-top:6px}
+.np{display:grid;gap:16px;padding:14px 2px 10px}
+.bigc{width:100%;max-width:440px;aspect-ratio:1;object-fit:cover;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.55);justify-self:center;background:#0003}
+.nph h3{margin:0;font-size:clamp(24px,7vw,30px);font-weight:800;letter-spacing:-.025em;line-height:1.1;text-wrap:balance}
+.nph p{margin:4px 0 0;color:#ffffffb3;font-size:17px}
+.bar{height:5px;border-radius:3px;background:#ffffff38;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#fff;border-radius:3px}
+.tms{display:flex;justify-content:space-between;font-size:12px;color:#ffffffa6;font-variant-numeric:tabular-nums;margin-top:6px}
+.ctl3{display:flex;justify-content:center;align-items:center;gap:40px}
+.ctl3 button{width:52px;height:52px;display:grid;place-items:center;color:#fff}.ctl3 svg{width:34px;height:34px}
+.ctl3 .pp{width:76px;height:76px;border-radius:50%;background:#fff;color:#111}.ctl3 .pp svg{width:34px;height:34px}
+.art2{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center}
+.art2 .cover{width:84px;height:84px}
+.hint{margin:8px 2px 0!important;font-size:13px!important}
+.bpm{display:flex;align-items:baseline;gap:8px}.bpm b{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}.bpm span{color:var(--mute);font-size:14px;flex:1}
+.tap{height:44px;padding:0 18px;border-radius:22px;background:var(--acc);color:#120f16;font-weight:700;align-self:center;transition:transform .08s}.tap:active{transform:scale(.94)}
+details{margin:0 -16px -16px}
+</style>
+<section class="pane" id="p-muzik">
+  <div class="np" id="np" hidden>
+    <img class="bigc" id="npc" alt="">
+    <div class="nph"><div><h3 id="npt"></h3><p id="npa"></p></div></div>
+    <div><div class="bar"><i id="npb"></i></div><div class="tms"><span id="npe">0:00</span><span id="npr">-0:00</span></div></div>
+    <div class="ctl3"><button data-sp="prev" aria-label="Önceki şarkı"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg></button>
+      <button class="pp" data-sp="toggle" aria-label="Oynat veya duraklat"><svg id="npi" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+      <button data-sp="next" aria-label="Sonraki şarkı"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 5H18v14h-2.5zM4 5v14l10.5-7z"/></svg></button></div>
+    <button class="go" id="nplamp">Lambayı bu şarkıya bağla</button>
+  </div>
+  <div class="card mod" id="m-mus">
+    <div class="art2"><div class="cover" id="cov"></div><div><h3 id="spt">Müzik ışığı</h3><p id="sps">Lamba 2 ya da 3 renkle müziğin ritmine göre yanar.</p><div class="pal" id="spal"></div></div></div>
+    <canvas class="pv" data-pv="mus"></canvas>
+    <div><div class="lbl"><span>Renkler</span></div><div class="row" id="psrc"></div></div>
+    <div class="tg" id="pcnt" style="grid-template-columns:1fr 1fr"><button class="chip" data-n="2">2 renk</button><button class="chip" data-n="3">3 renk</button></div>
+    <div><div class="lbl"><span>Ritmi nereden alsın?</span></div><div class="tg" id="rsrc"><button class="chip" data-r="mic">Mikrofon</button><button class="chip" data-r="tempo">Tempo</button><button class="chip" data-r="none">Ritimsiz</button></div><p class="hint" id="rhint"></p></div>
+    <div id="micw" style="display:grid;gap:10px"><div><div class="lbl"><span>Neye tepki versin?</span></div><div class="tg" id="mreact"><button class="chip" data-rc="beat">Vuruşlar</button><button class="chip" data-rc="vocal">Vokal</button><button class="chip" data-rc="both">İkisi</button></div></div><div><div class="meters"><i id="mb"></i><i id="mm"></i><i id="mt"></i></div><div class="mlab"><span>Bas</span><span>Vokal</span><span>Tiz</span></div></div>
+      <div><div class="lbl"><span>Hassasiyet</span><output id="mgv">1,0×</output></div><input type="range" id="mg" min="5" max="30" value="10" aria-label="Müzik hassasiyeti"></div></div>
+    <div id="tempow" style="display:grid;gap:10px"><div class="bpm"><b id="bpmv">120</b><span>vuruş / dakika</span><button class="tap" id="tap">Ritme dokun</button></div>
+      <input type="range" id="bpm" min="60" max="180" value="120" aria-label="Tempo"></div>
+    <div><div class="lbl"><span>Hareket</span></div><div class="tg" id="mst"><button class="chip" data-ms="2">Şarkıya göre</button><button class="chip" data-ms="0">Vuruşta değişir</button><button class="chip" data-ms="1">Nabız gibi</button></div><p class="hint" id="mstat"></p></div>
+    <button class="go" data-go="mus">Müzik ışığını başlat</button>
+    <details id="spset"><summary id="spsum">Spotify bağlantısı</summary>
+      <ol>
+        <li>developer.spotify.com/dashboard adresinde Spotify hesabınla giriş yap ve <b>Create app</b>'e dokun.</li>
+        <li>Redirect URI alanına şunu yaz: <code id="rui"></code></li>
+        <li>API olarak <b>Web API</b>'yi seç ve kaydet.</li>
+        <li>Uygulamanın sayfasındaki <b>Client ID</b>'yi kopyalayıp aşağıya yapıştır, sonra bağlan.</li>
+      </ol>
+      <div style="display:grid;gap:10px"><input class="field" id="cid" placeholder="Client ID" autocomplete="off" spellcheck="false" aria-label="Spotify Client ID"><button class="go ghost" id="spgo">Spotify'a bağlan</button></div>
+    </details>
+  </div>
+
+  <h2>Lambanın mikrofonuyla</h2>
+  <p class="sub">Bu 18 efekt lambanın içinde çalışır, telefon kapalıyken de devam eder.</p>
+  <div class="card">
+    <div><div class="lbl"><span>Mikrofon hassasiyeti</span><output id="gnv">8</output></div><input type="range" id="gn" min="1" max="16" value="8" aria-label="Lamba mikrofonu hassasiyeti"></div>
+    <div class="tg" id="ins" style="grid-template-columns:1fr 1fr"><button class="chip on" data-in="0">Lambanın mikrofonu</button><button class="chip" data-in="2">Harici mikrofon</button></div>
+  </div>
+  <div class="list" id="snd"></div>
+</section>
+
+<style>
+.mod{gap:12px}
+.mod.run{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset,0 0 30px rgba(var(--glow),.15)}
+.day{position:relative;height:30px;border-radius:10px}
+.day b{position:absolute;top:-4px;width:4px;height:38px;border-radius:2px;background:#fff;box-shadow:0 0 8px #000}
+.hrs{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:-4px}
+.bigt{font-size:clamp(48px,15vw,68px);font-weight:700;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.note{font-size:14px;color:var(--mute);margin:10px 2px}
+.phase{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.phase span:last-child{color:var(--mute);font-weight:600;font-size:17px}
+#bph{font-size:clamp(34px,10vw,48px)}
+.sw2{width:51px;height:31px;border-radius:16px;background:var(--line);position:relative;transition:.2s;flex:none}
+.sw2::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:.2s}
+.sw2.on{background:var(--acc)}.sw2.on::after{left:22px}
+.tgl{display:flex;align-items:center;gap:14px;justify-content:space-between}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:-4px}
+.tm{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.li.off{opacity:.45}
+.fx .nm small{display:block;color:var(--mute);font-size:12px;font-weight:400;margin-top:2px}
+.fx.new{align-items:center;justify-content:center;border-style:dashed;min-height:96px;font-weight:600}
+.fx.new b{font-size:26px;line-height:1;color:var(--acc)}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;text-align:center;font-weight:600;font-size:14px}
+.step .chip{width:44px;height:40px;padding:0;font-size:18px}
+.step small{display:block;color:var(--mute);font-weight:500}
+.cols{display:flex;gap:10px;flex-wrap:wrap}
+.cin{position:relative;width:52px;height:52px}
+.cin input{width:52px;height:52px;border:0;padding:0;border-radius:14px;background:none;cursor:pointer}
+.cin input::-webkit-color-swatch-wrapper{padding:0}.cin input::-webkit-color-swatch{border:0;border-radius:14px}
+.cin b{position:absolute;right:-6px;top:-6px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:14px;cursor:pointer}
+.cadd{width:52px;height:52px;border-radius:14px;border:1px dashed var(--mute);font-size:24px;color:var(--mute)}
+.sc{max-height:88svh;overflow-y:auto}
+
+</style>
+<section class="pane" id="p-mod">
+  <p class="note">Bu bölümdeki her şeyi uygulama yönetir: çalışırken Bluefy açık kalmalı ve telefon kilitlenmemeli.</p>
+  <div class="card mod" id="m-sch">
+    <div><h3>Zamanlanmış açma ve kapama</h3><p>Örneğin her gün 19:00'da aç, 01:00'de kapat. Dokun: aç ya da kapat. ×: sil.</p></div>
+    <div class="list" id="schl"></div>
+    <button class="go ghost" id="schadd">+ Zamanlama ekle</button>
+  </div>
+  <div class="card mod" id="m-st">
+    <div><h3>Uyku zamanlayıcısı</h3><p id="stt">Seçtiğin sürenin son dakikasında yavaşça kararır, sonra lamba kapanır.</p></div>
+    <div class="row" id="stl"></div>
+  </div>
+  <div class="card mod" id="m-timer">
+    <div><h3>Görsel zamanlayıcı</h3><p>Yeşil başlar, süre azaldıkça sarıya ve kırmızıya döner. Son dakika nabız gibi atar, süre bitince yanıp sönüp eski ışığa döner.</p></div>
+    <canvas class="pv" data-pv="timer"></canvas>
+    <div class="bigt" id="tbig">20:00</div>
+    <div class="row" id="tpre"></div>
+    <button class="go" data-go="timer">Zamanlayıcıyı başlat</button>
+  </div>
+  <div class="card mod" id="m-sleep">
+    <div><h3>Uykuya dalma</h3><p>Şu anki ışıktan başlar, yavaşça kararır ve koyu kırmızıya kayar. Mavi ışık azaldığı için uykuya geçmek kolaylaşır. Süre bitince lamba kapanır.</p></div>
+    <canvas class="pv" data-pv="sleep"></canvas>
+    <div class="row" id="spre"></div>
+    <button class="go" data-go="sleep">Uyku modunu başlat</button>
+  </div>
+  <div class="card mod" id="m-focus">
+    <div><h3>Odaklanma</h3><p>Çalışırken sakin beyaz, molada yumuşak yeşil. Geçişten 15 saniye önce lamba üç kez hafifçe nabız atar.</p></div>
+    <canvas class="pv" data-pv="focus"></canvas>
+    <div class="phase"><span class="bigt" id="fbig">25:00</span><span id="fph">Çalışma</span></div>
+    <div class="tg" id="fpre"></div>
+    <button class="go" data-go="focus">Odaklanmayı başlat</button>
+  </div>
+  <div class="card mod" id="m-breath">
+    <div><h3>Rahatlama</h3><p>4-7-8 nefesi: lamba aydınlanırken 4 saniye nefes al, parlakken 7 saniye tut, kararırken 8 saniyede ver. Uyumadan önce birkaç tur iyi gelir.</p></div>
+    <canvas class="pv" data-pv="breath"></canvas>
+    <div class="phase"><span class="bigt" id="bph">Hazır</span><span id="bct"></span></div>
+    <button class="go" data-go="breath">Rahatlamayı başlat</button>
+  </div>
+  <div class="card mod" id="m-day">
+    <div><h3>Gün ışığı</h3><p>Lamba gün boyunca güneşin rengini izler: sabah turuncu, öğlen beyaz, akşam amber, gece loş kırmızı. Akşamları gözü yormaz.</p></div>
+    <div class="day" id="dayb"><b id="daym"></b></div>
+    <div class="hrs"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+    <p id="dayt" style="margin:0"></p>
+    <div><div class="lbl"><span>Akşam ve gece parlaklığı</span><output id="nbv">Doğal</output></div><input type="range" id="nb" min="0" max="100" value="0" aria-label="Akşam ve gece parlaklığı"></div>
+    <div class="ends"><span>Doğal loşluk</span><span>Gece de tam parlak</span></div>
+    <button class="go" data-go="day">Gün ışığını başlat</button>
+  </div>
+</section>
+
+<section class="pane" id="p-sahne">
+  <p class="note">Sahne; rengi, efekti, hızı ve parlaklığı tek dokunuşla geri getirir.</p>
+  <div class="list" id="scn"></div>
+  <button class="go" id="savescn" style="margin-top:12px">Şu anki ışığı sahne olarak kaydet</button>
+  <h2>Sahne sırası</h2>
+  <p class="sub">Seçtiğin sahneler belirlediğin sürede bir, sırayla ve yumuşak geçişle değişir.</p>
+  <div class="card" style="margin-top:0">
+    <div class="list" id="ql"></div>
+    <button class="go ghost" id="qadd">+ Sıraya sahne ekle</button>
+    <div><div class="lbl"><span>Her sahnenin süresi</span></div><div class="row" id="qdur"></div></div>
+    <button class="go" id="qgo">Sırayı başlat</button>
+  </div>
+</section>
+
+<section class="pane" id="p-ayar">
+  <div class="card mod">
+    <div><h3>Lamba bağlantısı</h3><p id="devs">Bağlı lamba yok.</p></div>
+    <div class="row"><button class="go" id="conn2" style="flex:1">Lamba bağla</button><button class="go ghost" id="disc" style="flex:1">Bağlantıyı kes</button></div>
+  </div>
+  <div class="card mod">
+    <div><h3>Lamba testi</h3><p>Lambanın renkleri boyunca akıtıp akıtamadığını iki adımda dener. Lambaya zarar vermez.</p></div>
+    <canvas class="pv" data-fx="1"></canvas>
+    <button class="go ghost" id="ltest">Testi başlat</button>
+  </div>
+  <div class="card mod">
+    <div><h3>Renk sırası</h3><p>Kırmızı seçince lamba başka bir renkte yanıyorsa: kırmızıyı seç, sonra lamba kırmızı yanana kadar bu seçenekleri sırayla dene.</p></div>
+    <div class="row" id="cord"></div>
+  </div>
+  <div class="card mod">
+    <div class="tgl"><div><h3>Renk düzeltme</h3><p>Koyu tonlarda ve kararmalarda daha yumuşak geçiş sağlar.</p></div><button class="sw2" id="gam" aria-label="Renk düzeltme"></button></div>
+  </div>
+  <div class="card mod">
+    <div><h3>Renk geçiş süresi</h3><p>Hazır renklere, beyaz ışığa ve sahnelere geçerken ışık bu sürede yumuşakça değişir.</p></div>
+    <div><div class="lbl"><span>Süre</span><output id="trv">1,5 sn</output></div><input type="range" id="tr" min="0" max="10" step="0.5" value="1.5" aria-label="Geçiş süresi"></div>
+  </div>
+  <div class="card mod">
+    <div><h3>Hava durumu</h3><p>Hava durumu animasyonu bu şehrin anlık havasını kullanır ve 30 dakikada bir güncellenir.</p></div>
+    <p id="wxt" style="margin:0;color:var(--ink);font-weight:600">Yükleniyor…</p>
+    <form id="cityf" class="row"><input class="field" id="city" placeholder="Şehir adı" style="flex:2" aria-label="Şehir"><button class="go ghost" style="flex:1">Değiştir</button></form>
+  </div>
+</section>
+</div>
+</div>
+
+<style>
+.tabs{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 20px));background:#1d1925d9;backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border:1px solid #ffffff14;border-radius:26px;padding:6px;display:grid;grid-template-columns:repeat(6,1fr);z-index:5;box-shadow:0 10px 30px #000a}
+.tab{height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--mute);border-radius:18px;transition:.2s}
+.tab svg{width:23px;height:23px}
+.tab.on{color:var(--ink);background:#ffffff12}.tab.on svg{color:var(--acc)}
+.sheet{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.on{display:flex}
+.sc{background:var(--p1);border-radius:26px 26px 0 0;padding:24px 20px calc(24px + env(safe-area-inset-bottom));width:100%;max-width:600px;border:1px solid var(--line);display:grid;gap:12px}
+.sc h3{margin:0;font-size:22px;letter-spacing:-.02em}.sc p{margin:0;color:var(--mute)}
+.sc ol{padding-left:20px;margin:0}.sc li{margin:6px 0}
+.sc .row button{flex:1}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:14px;font-weight:600;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:8;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(min-width:960px){.tabs{left:max(24px,calc(50% - 536px));transform:none;width:min(460px,calc(50% - 44px));bottom:24px}}
+</style>
+<nav class="tabs">
+  <button class="tab on" data-t="renk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="9" r="1.4" fill="currentColor"/><circle cx="15" cy="8.5" r="1.4" fill="currentColor"/><circle cx="16.5" cy="14" r="1.4" fill="currentColor"/></svg>Renk</button>
+  <button class="tab" data-t="efekt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></svg>Efektler</button>
+  <button class="tab" data-t="muzik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg>Müzik</button>
+  <button class="tab" data-t="mod"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Zaman</button>
+  <button class="tab" data-t="sahne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 20l6-9 4 5 3-4 5 8z"/><circle cx="16" cy="6" r="2"/></svg>Sahneler</button>
+  <button class="tab" data-t="ayar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Ayarlar</button>
+</nav>
+<div class="sheet" id="sh"><div class="sc" id="shc"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const store={get(k,d){try{const v=localStorage.getItem('glow.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('glow.'+k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Efekt kataloğu: BanlanX SP6xx, SPI RGB ---------- */
+const COL={R:[255,40,40],G:[40,235,80],B:[40,80,255],Y:[255,205,0],C:[0,220,255],P:[170,60,255],W:[255,255,255]};
+const NM={R:'Kırmızı',G:'Yeşil',B:'Mavi',Y:'Sarı',C:'Turkuaz',P:'Mor',W:'Beyaz'},K='RGBYCPW'.split('');
+const PAIRS=[];for(let i=0;i<7;i++)for(let j=i+1;j<7;j++)PAIRS.push(K[i]+K[j]);
+const FX=[];let n=1;
+const add=(name,cat,kind,cols,f='')=>FX.push({id:n++,name,cat,kind,cols,L:f.includes('L'),D:f.includes('D'),P:f.includes('P')});
+const pn=p=>p.split('').map(c=>NM[c]).join('–');
+[['Gökkuşağı akışı','rainbow','LDP'],['Gökkuşağı meteor','meteor','LD'],['Gökkuşağı kuyruklu yıldız','comet','LD'],['Gökkuşağı parçalar','seg','LD'],['Gökkuşağı dalga','wave','LD'],['Gökkuşağı atlama','jump',''],['Gökkuşağı yıldızlar','stars',''],['Gökkuşağı dönüş','spin','L']].forEach(([a,k,f])=>add(a,'Gökkuşağı',k,'*',f));
+['RY','RP','GY','GC','BP','BC'].forEach(p=>add(pn(p)+' ateş','Ateş','fire',p,'LD'));
+K.forEach(c=>add(NM[c]+' kuyruklu yıldız','Kuyruklu yıldız','comet',c,'LDP'));
+K.forEach(c=>add(NM[c]+' meteor','Meteor','meteor',c,'LD'));
+PAIRS.forEach(p=>add(pn(p)+' geçişli yılan','Yılan','snake',p,'LDP'));
+K.forEach(c=>add(NM[c]+' dalga','Dalga','wave',c,'LDP'));
+PAIRS.forEach(p=>add(pn(p)+' dalga','Dalga','wave',p,'LDP'));
+K.forEach(c=>add(NM[c]+' yıldızlar','Yıldızlar','stars',c));
+'RGBYCP'.split('').forEach(c=>add(NM[c]+' zeminde yıldızlar','Yıldızlar','bgstars',c+'W'));
+K.forEach(c=>add(NM[c]+' zeminde beyaz yıldız','Yıldızlar','bgstars',c+'W'));
+K.forEach(c=>add(NM[c]+' nefes','Nefes','breath',c));
+K.forEach(c=>add(NM[c]+' dolma','Dolma','stack',c,'LDP'));
+add('Tam renk dolma','Dolma','stack','*','LDP');
+['RG','GB','BY','YC','CP','PW'].forEach(p=>add(pn(p)+' dolma','Dolma','stack',p,'LDP'));
+['RBW','GYW','RGW','RY','RW','GW'].forEach(p=>add(pn(p)+' yılan','Yılan','snake',p,'LDP'));
+K.forEach(c=>add(NM[c]+' kuyruklu dönüş','Dönüş','spin',c,'L'));
+K.forEach(c=>add(NM[c]+' nokta dönüşü','Dönüş','dot',c,'L'));
+K.forEach(c=>add(NM[c]+' parça dönüşü','Dönüş','seg',c,'LP'));
+add('Yumuşak geçiş','Gökkuşağı','grad','*');
+const SND=[['Ritim spektrumu','spec',0],['Ritim spektrumu, tek renk','spec',1],['Ritim yıldızları','stars',0],['Ritim yıldızları, tek renk','stars',1],['Enerji, geçişli','vu',0],['Enerji, tek renk','vu',1],['Nabız, geçişli','pulse',0],['Nabız, tek renk','pulse',1],['Fışkırma yukarı','jet',0],['Fışkırma yukarı, tek renk','jet',1],['Fışkırma aşağı','jetd',0],['Fışkırma aşağı, tek renk','jetd',1],['VU metre','vu',0],['VU metre, tek renk','vu',1],['Aşk ve barış','pulse',0],['Yılbaşı','spec',0],['Kalp atışı','pulse',0],['Parti','stars',0]].map(([name,kind,c],i)=>({id:i+1,name,kind,colorable:!!c}));
+
+/* ---------- Durum ---------- */
+const S=Object.assign({on:true,mode:1,fx:1,snd:18,rgb:[255,110,25],bri:180,speed:5,len:30,dir:1,pause:false,loop:false,gain:8,inp:0,name:'Gün batımı'},store.get('state',{}));
+let favs=new Set(store.get('favs',[]));
+const save=()=>store.set('state',S);
+
+/* renk sırası ve düzeltme: lambaya giden her renge uygulanır */
+let ORD=store.get('ord','RGB'),GAM=store.get('gam',false),qRun=null,qAuto=false;
+function fixC(c){let v=c.slice(0,3);if(GAM)v=v.map(x=>Math.round(255*Math.pow(x/255,1.8)));const m={R:v[0],G:v[1],B:v[2]};return ORD.split('').map(ch=>m[ch])}
+/* ---------- Bluetooth: BanlanX SP6xx protokolü ---------- */
+const devs=[],pending=new Map();let ftimer=0;
+const pkt=(cmd,data)=>new Uint8Array([0x53,cmd,0,1,0,data.length,...data]);
+function send(key,cmd,data){if(!devs.length)return;if(cmd===0x52||cmd===0x57)data=[...fixC(data),...data.slice(3)];pending.set(key,pkt(cmd,data));if(!ftimer)ftimer=setTimeout(flush,70)}
+function flush(){ftimer=0;const list=[...pending.values()];pending.clear();for(const d of devs)for(const p of list)d.q=d.q.then(()=>write(d,p)).catch(()=>{})}
+function write(d,p){if(!d.ch||!d.dev.gatt.connected)return Promise.resolve();
+  return d.ch.properties.write&&d.ch.writeValueWithResponse?d.ch.writeValueWithResponse(p):d.ch.writeValueWithoutResponse?d.ch.writeValueWithoutResponse(p):d.ch.writeValue(p)}
+function onNote(d,e){const v=new Uint8Array(e.target.value.buffer);
+  if(v[0]===0x53&&(!d.buf||d.buf.length>=d.need)){d.buf=[...v];d.need=v[5]+6}else if(d.buf)d.buf.push(...v);
+  if(d.buf&&d.buf.length>=d.need){parse(d.buf);d.buf=null}}
+function parse(b){if(b[1]!==2||b[2]!==0||b.length<52||prog)return;
+  S.on=b[29]>0;S.mode=b[32];S.speed=b[42]||S.speed;S.len=b[43]||S.len;S.dir=b[44];S.gain=b[45]||S.gain;S.inp=b[46];S.loop=!!b[30];
+  if(S.mode===1){S.rgb=[b[37],b[38],b[39]];S.bri=b[35]||S.bri;S.name='Lambadaki renk'}
+  if(S.mode===3){S.fx=b[33];S.bri=b[35]||S.bri;S.pause=b[34]===0}
+  if(S.mode===5){S.snd=b[33];if(b[47]+b[48]+b[49])S.rgb=[b[47],b[48],b[49]]}
+  renderAll();toast('Lambanın ayarları okundu')}
+async function connect(all){
+  if(!navigator.bluetooth){showHelp();return}
+  let dev;
+  try{dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[0xffe0,0xe0ff]}:{filters:[{services:[0xffe0]},{services:[0xe0ff]},{namePrefix:'SP'}],optionalServices:[0xffe0,0xe0ff]})}
+  catch(e){if(e.name!=='NotFoundError')toast('Cihaz seçilemedi: '+e.message);else if(!all)showMissing();return}
+  if(devs.some(d=>d.dev.id===dev.id)){toast('Bu lamba zaten bağlı');return}
+  const d={dev,ch:null,q:Promise.resolve(),buf:null,need:0};setStatus('Bağlanıyor…');
+  try{await attach(d);devs.push(d);dev.addEventListener('gattserverdisconnected',()=>lost(d));setStatus();toast((dev.name||'Lamba')+' bağlandı');d.q=d.q.then(()=>write(d,pkt(2,[1])))}
+  catch(e){setStatus();toast('Bağlanamadı. Lamba açık ve yakında mı?')}}
+async function attach(d){const g=await d.dev.gatt.connect();let svc;
+  for(const u of [0xffe0,0xe0ff]){try{svc=await g.getPrimaryService(u);break}catch(e){}}
+  if(!svc)throw new Error('Lamba servisi bulunamadı');
+  d.ch=await svc.getCharacteristic(0xffe1);
+  if(d.ch.properties.notify){await d.ch.startNotifications();d.ch.addEventListener('characteristicvaluechanged',e=>onNote(d,e))}}
+async function lost(d){if(d.bye){devs.splice(devs.indexOf(d),1);setStatus();return}setStatus('Yeniden bağlanıyor…');
+  try{await attach(d);setStatus();applyAll()}catch(e){devs.splice(devs.indexOf(d),1);setStatus();toast((d.dev.name||'Lamba')+' bağlantısı koptu')}}
+function setStatus(t){const c=devs.length;$('#dot').classList.toggle('on',c>0&&!t);
+  $('#stx').textContent=t||(c?(c>1?c+' lamba':(devs[0].dev.name||'Bağlı')):'Bağlı değil');
+  $('#cbtn').textContent=c?'Ekle':'Bağlan';$('#demo').hidden=c>0;$('#devs').textContent=c?devs.map(d=>d.dev.name||'Lamba').join(', ')+' bağlı.':'Bağlı lamba yok.';$('#disc').hidden=!c}
+
+/* ---------- Komutlar ---------- */
+function setPower(on){if(!on){stopProg();if(!qAuto&&qRun)stopQueue()}S.on=on;send('pw',0x50,[on?1:0]);renderTop();save()}
+function setStatic(rgb,name,fade){if(!qAuto&&qRun)stopQueue();stopProg();if(fade&&TR>0&&S.on&&S.mode===1){fadeTo(rgb,S.bri,name);return}
+  S.mode=1;S.rgb=rgb;S.name=name||'Özel renk';send('mode',0x53,[1,1]);send('rgb',0x52,[...rgb,S.bri]);if(!S.on)setPower(true);renderAll();save()}
+function setFx(id){if(!qAuto&&qRun)stopQueue();stopProg();S.mode=3;S.fx=id;send('mode',0x53,[3,id]);if(!S.on)setPower(true);renderAll();save()}
+function setSnd(id){if(!qAuto&&qRun)stopQueue();stopProg();S.mode=5;S.snd=id;send('mode',0x53,[5,id]);if(SND[id-1].colorable)send('fc',0x57,S.rgb);if(!S.on)setPower(true);renderAll();save()}
+function setBri(v){S.bri=v;if(S.mode===1)send('rgb',0x52,[...S.rgb,v]);else send('bri',0x51,[0,v]);renderTop();save()}
+function applyAll(){send('pw',0x50,[S.on?1:0]);
+  if(S.mode===1){send('mode',0x53,[1,1]);send('rgb',0x52,[...S.rgb,S.bri])}
+  else{send('mode',0x53,S.mode===5?[5,S.snd]:[3,S.fx]);send('bri',0x51,[0,S.bri]);send('sp',0x54,[S.speed]);send('ln',0x55,[S.len]);send('dir',0x56,[S.dir?1:0])}}
+
+/* ---------- Işık simülasyonu (oda ve küçük önizlemeler aynı motoru kullanır) ---------- */
+const hsv=(h,s=1,v=1)=>{h=((h%360)+360)%360/60;const c=v*s,x=c*(1-Math.abs(h%2-1)),m=v-c;const r=[[c,x,0],[x,c,0],[0,c,x],[0,x,c],[x,0,c],[c,0,x]][Math.floor(h)%6];return r.map(q=>(q+m)*255)};
+const mix=(a,b,t)=>a.map((q,i)=>q+(b[i]-q)*t),mul=(a,k)=>a.map(q=>q*k);
+const hex=c=>'#'+c.map(q=>Math.max(0,Math.min(255,q|0)).toString(16).padStart(2,'0')).join('');
+const pal=f=>f.cols==='*'?null:f.cols.split('').map(c=>COL[c]);
+const fr=x=>x-Math.floor(x),rnd=i=>fr(Math.sin(i*78.233)*43758.5453);
+const tw=(i,t,r)=>{const p=rnd(i);return Math.pow(Math.max(0,Math.sin(t*r*(.5+p)+p*40)),14)};
+let eng=0;
+function colorAt(sp,i,t,N){
+  if(sp.m===1)return sp.rgb;
+  if(sp.m==='p')return progPx(sp.k,i,t,N);
+  const T=t*(.3+sp.speed*.22),L=Math.max(3,sp.len/150*N*.6),y=sp.dir?i:N-1-i;
+  if(sp.m===5){const f=sp.s,c=f.colorable?sp.rgb:null,h=c||hsv(i*360/N+t*30);
+    if(f.kind==='vu')return i/N<eng?h:mul(h,.04);
+    if(f.kind==='pulse')return mul(c||hsv(t*50),.1+.9*eng);
+    if(f.kind==='jet'||f.kind==='jetd'){const z=f.kind==='jet'?i:N-1-i;return mul(h,Math.max(0,1-Math.abs(z-fr(t*.7)*N)/(eng*N*.25+1)))}
+    if(f.kind==='stars'){const k=tw(i,t,4)*(.4+eng);return mul(c||hsv(rnd(i+3)*360),k)}
+    return mul(hsv(i*360/N+t*60),Math.max(.05,eng*(1-Math.abs(i-N/2)/(N/2))))}
+  const f=sp.f,p=pal(f),at=j=>p?p[Math.floor(Math.abs(j))%p.length]:hsv(j*360/N+T*40);
+  switch(f.kind){
+    case'rainbow':return hsv(y*360/N*1.2-T*80);
+    case'grad':return hsv(T*30);
+    case'jump':return p?p[Math.floor(T)%p.length]:hsv(Math.floor(T)*51);
+    case'breath':return mul(p[0],.06+.94*(.5-.5*Math.cos(T*1.6)));
+    case'fire':{const h=1-i/N,k=Math.max(0,h*1.15-rnd(i+Math.floor(t*14))*.45);return mul(mix(p[1],p[0],h),k)}
+    case'comet':case'meteor':case'spin':{const per=f.kind==='spin'?N/2:N+L,hd=fr(T*.45)*per,dd=((hd-(y%per))%per+per)%per;
+      if(dd>L)return[0,0,0];let k=1-dd/L;if(f.kind==='meteor'&&dd>1)k*=.4+.6*rnd(i+Math.floor(t*20));return mul(at(y),k*k)}
+    case'dot':return fr((y+T*12)/10)<.1?at(y):[0,0,0];
+    case'seg':return Math.floor((y+T*10)/Math.max(2,L/3))%2?at(Math.floor(y/L)):[0,0,0];
+    case'snake':{const q=.5+.5*Math.sin(y*6/L-T*3);if(!p)return hsv(y*8-T*60);const a=q*(p.length-1),j=Math.floor(a);return mix(p[j],p[Math.min(j+1,p.length-1)],a-j)}
+    case'wave':{const q=.5+.5*Math.sin(y*6/L-T*3);if(!p)return hsv(y*360/N-T*80);return p.length>1?mix(p[0],p[1],q):mul(p[0],.08+.92*q)}
+    case'stack':{const c=fr(T*.3/1.15)*1.15,cyc=Math.floor(T*.3/1.15),col=p?p[cyc%p.length]:hsv(y*6);return y/N<c?col:[0,0,0]}
+    case'stars':return mul(p?p[0]:hsv(rnd(i)*360),tw(i,T,2.5));
+    case'bgstars':{const k=tw(i,T,2.5);return mix(mul(p[0],.35),p[1],k)}
+  }return[0,0,0]}
+function progPx(k,i,t,N){
+  if(k==='timer'){const f=fr(t*.12),c=f<.5?mix([30,230,70],[255,200,0],f*2):mix([255,200,0],[255,25,10],(f-.5)*2);return i/N<1-f?c:mul(c,.05)}
+  if(k==='sleep'){const f=fr(t*.1);return mul(mix([255,170,90],[255,22,0],Math.min(1,f*1.7)),Math.pow(1-f,1.6))}
+  if(k.startsWith('an:')){const a=animById(k.slice(3));if(!a)return[0,0,0];const r=a.fn(t);return mul(r[0],r[1])}
+  if(k==='ed'){if(!ed)return[0,0,0];const r=customFn(ed)(t);return mul(r[0],r[1])}
+  if(k==='focus'){const p=fr(t/6),w=p<.7;return mul(w?[255,236,214]:[80,255,140],w?1:.55)}
+  if(k==='breath')return mul([120,140,255],breathK(t%19));
+  if(k==='mus'){const pl=curPal(),b=t*2,j=Math.floor(b)%pl.length,fl=Math.exp(-fr(b)*4);return mu.style?mul(mix(pl[Math.floor(t/2)%pl.length],pl[(Math.floor(t/2)+1)%pl.length],fr(t/2)),.15+.85*fl):mul(pl[j],.3+.7*fl)}
+  return[0,0,0]}
+const spec=()=>({m:S.mode,f:FX[S.fx-1]||FX[0],s:SND[S.snd-1],rgb:S.rgb,speed:S.speed,len:S.len,dir:S.dir});
+
+/* oda: lamba + duvarlara vuran ışık */
+const N=60,lp=$('#lp'),lx=lp.getContext('2d'),li=$('#light'),gx=li.getContext('2d');lp.height=N;
+const img=lx.createImageData(1,N),LW=li.width,LH=li.height,limg=gx.createImageData(LW,LH),col=new Float32Array(N*3),bl=new Float32Array(N*3);
+const Y0=.12,Y1=.785;
+let tt=0,last=performance.now(),gAt=0;
+function drawRoom(k){
+  const sp=spec();
+  for(let i=0;i<N;i++){const c=colorAt(sp,i,tt,N);for(let j=0;j<3;j++)col[i*3+j]=c[j]*k;const o=(N-1-i)*4;img.data[o]=c[0]*k;img.data[o+1]=c[1]*k;img.data[o+2]=c[2]*k;img.data[o+3]=255}
+  lx.putImageData(img,0,0);
+  for(let i=0;i<N;i++)for(let j=0;j<3;j++){let s=0,c=0;for(let d=-5;d<=5;d++){const q=i+d;if(q>=0&&q<N){s+=col[q*3+j];c++}}bl[i*3+j]=s/c}
+  let ar=0,ag=0,ab=0;for(let i=0;i<N;i++){ar+=bl[i*3];ag+=bl[i*3+1];ab+=bl[i*3+2]}ar/=N;ag/=N;ab/=N;
+  const cx=LW/2,d=limg.data;
+  for(let y=0;y<LH;y++){const fy=y/LH,floorY=.785+.115*0;
+    for(let x=0;x<LW;x++){const dx=Math.abs(x-cx)/LW,o=(y*LW+x)*4;let r,g,b;
+      const fl=fy>Y1+ (dx*0.23);
+      if(!fl){const u=(fy-Y0)/(Y1-Y0),ii=Math.max(0,Math.min(N-1,Math.round((1-u)*(N-1)))),out=u<0?Math.exp(u*6):1;
+        const fall=out*1.35/(1+Math.pow(dx*6.5,2));r=bl[ii*3]*fall;g=bl[ii*3+1]*fall;b=bl[ii*3+2]*fall}
+      else{const dd=Math.hypot(dx*2.1,(fy-Y1)*3.2),fall=.9/(1+Math.pow(dd*5,2));r=(bl[0]*.6+ar*.4)*fall;g=(bl[1]*.6+ag*.4)*fall;b=(bl[2]*.6+ab*.4)*fall}
+      d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=255}}
+  gx.putImageData(limg,0,0);
+  return[ar,ag,ab]}
+/* küçük önizlemeler */
+const vis=new Set();const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?vis.add(e.target):vis.delete(e.target)));
+function watchPv(){for(const c of $$('canvas.pv:not([data-w])')){c.dataset.w=1;c.width=48;c.height=1;c._img=c.getContext('2d').createImageData(48,1);io.observe(c)}}
+function pvSpec(c){const d=c.dataset;
+  if(d.fx)return{m:3,f:FX[d.fx-1],speed:6,len:90,dir:1};
+  if(d.snd)return{m:5,s:SND[d.snd-1],rgb:S.rgb};
+  if(d.pv)return{m:'p',k:d.pv};
+  if(d.scn){const s=scnById(d.scn);if(!s)return{m:1,rgb:[0,0,0]};if(s.a)return{m:'p',k:'an:'+s.a};if(s.m===1)return{m:1,rgb:s.rgb};if(s.m===5)return{m:5,s:SND[s.snd-1],rgb:S.rgb};return{m:3,f:FX[s.fx-1],speed:s.sp||5,len:45,dir:1}}
+  return{m:1,rgb:[0,0,0]}}
+let pt=0;
+function drawPv(dt){pt+=dt;for(const c of vis){if(!c.isConnected){vis.delete(c);continue}
+  const sp=pvSpec(c),im=c._img,M=48;for(let i=0;i<M;i++){const v=colorAt(sp,i,pt,M),o=i*4;im.data[o]=v[0];im.data[o+1]=v[1];im.data[o+2]=v[2];im.data[o+3]=255}
+  c.getContext('2d').putImageData(im,0,0)}}
+let fc=0;
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!(S.mode===3&&S.pause))tt+=dt;
+  eng=Math.max(0,Math.min(1,eng*.88+(Math.random()<.13?.5+Math.random()*.5:0)*(S.gain/9)));
+  const k=S.on?(liveBri??S.bri)/255:0,av=drawRoom(k);
+  if(++fc%2===0)drawPv(dt*2);
+  if(now-gAt>250){gAt=now;const m=Math.max(...av,1),s=255/m;document.documentElement.style.setProperty('--glow',S.on&&m>3?`${av[0]*s|0},${av[1]*s|0},${av[2]*s|0}`:'150,140,165')}
+  requestAnimationFrame(frame)}
+
+$('.room').addEventListener('click',e=>{if(e.target.closest('button,.hdr,.info'))return;setPower(!S.on);toast(S.on?'Lamba açıldı':'Lamba kapandı')});
+/* ---------- Arayüz ---------- */
+const SW=[['Kırmızı',[255,30,30]],['Mercan',[255,90,60]],['Turuncu',[255,120,30]],['Amber',[255,170,0]],['Sarı',[255,220,0]],['Limon',[190,255,40]],['Yeşil',[40,235,80]],['Nane',[40,255,170]],['Turkuaz',[0,220,255]],['Gök mavisi',[40,150,255]],['Mavi',[40,70,255]],['Lavanta',[140,110,255]],['Mor',[170,60,255]],['Fuşya',[255,40,200]],['Pembe',[255,110,170]],['Şeftali',[255,160,110]]];
+const WH=[['Mum ışığı',[255,147,41]],['Sıcak beyaz',[255,197,143]],['Gün ışığı',[255,241,224]],['Soğuk beyaz',[220,235,255]]];
+const pct=e=>e.style.setProperty('--p',(e.value-e.min)/(e.max-e.min)*100+'%');
+function renderTop(){$('#pw').classList.toggle('on',S.on);const b=$('#bri');b.value=S.bri;pct(b);$('#briv').textContent=Math.round(S.bri/2.55)+'%';
+  const[k,nm]=prog&&!prog.hidden&&prog.label?[prog.label,S.name]:S.mode===1?['Sabit renk',S.name]:S.mode===5?['Müzik efekti',SND[S.snd-1].name]:['Efekt',(FX[S.fx-1]||FX[0]).name];
+  $('#nowk').textContent=S.on?k:'Kapalı';$('#nown').textContent=nm;$('#curn').textContent=S.mode===1?S.name:'Renk seç';$('#curh').textContent=S.mode===1?hex(S.rgb):''}
+function renderSw(){$('#sws').innerHTML=SW.map(([n,c],i)=>`<button style="background:${hex(c)}" data-i="${i}" aria-label="${n}" class="${S.mode===1&&hex(S.rgb)===hex(c)?'sel':''}"></button>`).join('');
+  $('#whs').innerHTML=WH.map(([n,c],i)=>`<button style="background:${hex(c)}" data-i="${i}" class="${S.mode===1&&hex(S.rgb)===hex(c)?'sel':''}">${n}</button>`).join('')}
+let cat=store.get('cat','Atmosfer');const CATS=['Atmosfer','Benim','Favoriler','Tümü','Gökkuşağı','Ateş','Kuyruklu yıldız','Meteor','Yılan','Dalga','Yıldızlar','Nefes','Dolma','Dönüş'];
+let fxKey='';
+const anTile=(a,mine)=>`<button class="fx" data-a="${a.id}"><canvas class="pv" data-pv="an:${a.id}"></canvas><span class="nm"><span>${esc(a.name)}<small>${esc(a.sub||'')}</small></span>${mine?`<b class="fav" data-ed="${a.id}" role="button" aria-label="Düzenle">✎</b>`:''}<b class="fav ${favs.has('a:'+a.id)?'on':''}" data-v="a:${a.id}" role="button" aria-label="Favorilere ekle">★</b></span></button>`;
+const fxTile=f=>`<button class="fx" data-f="${f.id}"><canvas class="pv" data-fx="${f.id}"></canvas><span class="nm"><span>${f.name}</span><b class="fav ${favs.has(f.id)?'on':''}" data-v="${f.id}" role="button" aria-label="Favorilere ekle">★</b></span></button>`;
+function renderFx(){const q=$('#q').value.trim().toLocaleLowerCase('tr'),m=s=>!q||s.toLocaleLowerCase('tr').includes(q);
+  $('#cats').innerHTML=CATS.map(c=>`<button class="chip ${c===cat?'on':''}" data-c="${c}">${c}</button>`).join('');
+  const key=cat+'|'+q+'|'+[...favs].join()+'|'+customs.map(c=>c.id+c.name+c.cols.join()).join();
+  if(key!==fxKey){fxKey=key;let html='';
+    if(cat==='Atmosfer')html=ANIMS.filter(a=>m(a.name)).map(a=>anTile(a)).join('');
+    else if(cat==='Benim')html=customs.filter(a=>m(a.name)).map(a=>anTile(a,1)).join('')+`<button class="fx new" data-new="1"><b>+</b><span>Yeni animasyon</span></button>`;
+    else if(cat==='Favoriler')html=[...ANIMS,...customs].filter(a=>favs.has('a:'+a.id)&&m(a.name)).map(a=>anTile(a,customs.includes(a))).join('')+FX.filter(f=>favs.has(f.id)&&m(f.name)).map(fxTile).join('');
+    else html=(cat==='Tümü'&&q?ANIMS.filter(a=>m(a.name)).map(a=>anTile(a)).join(''):'')+FX.filter(f=>(cat==='Tümü'||f.cat===cat)&&m(f.name)).map(fxTile).join('');
+    $('#fxg').innerHTML=html||`<p class="empty">${cat==='Favoriler'?'Henüz favori yok. Bir animasyonun yıldızına dokunarak ekle.':'Bu aramayla eşleşen animasyon yok.'}</p>`;watchPv()}
+  $$('#fxg .fx').forEach(b=>b.classList.toggle('sel',b.dataset.f?(S.mode===3&&!prog&&+b.dataset.f===S.fx):(prog?.key==='anim'&&prog.aid===b.dataset.a)));
+  const an=prog?.key==='anim',f=FX[S.fx-1]||FX[0];$('#lenw').hidden=an||!f.L;$('#dirb').hidden=an||!f.D;$('#pauseb').hidden=an||!f.P;$('#loopb').hidden=an;
+  $('#fxn').textContent=S.fx+' / '+FX.length;
+  $('#sp').value=S.speed;$('#spv').textContent=S.speed;$('#ln').value=S.len;$('#lnv').textContent=S.len;pct($('#sp'));pct($('#ln'));
+  $('#dirb').textContent=S.dir?'Yukarı akar':'Aşağı akar';$('#pauseb').classList.toggle('on',S.pause);$('#pauseb').textContent=S.pause?'Devam et':'Duraklat';$('#loopb').classList.toggle('on',S.loop)}
+function renderSnd(){if(!$('#snd').children.length){$('#snd').innerHTML=SND.map(f=>`<button class="li" data-s="${f.id}"><canvas class="pv" data-snd="${f.id}"></canvas><span><b>${f.name}</b></span><span></span></button>`).join('');watchPv()}
+  $$('#snd .li').forEach(b=>b.classList.toggle('sel',S.mode===5&&+b.dataset.s===S.snd));
+  $('#gn').value=S.gain;$('#gnv').textContent=S.gain;pct($('#gn'));$$('#ins .chip').forEach(b=>b.classList.toggle('on',+b.dataset.in===S.inp))}
+const byName=s=>FX.find(f=>f.name===s).id;
+const BASE=[{n:'Gün batımı',m:1,rgb:[255,110,25],bri:190},{n:'Film gecesi',m:1,rgb:[30,40,160],bri:50},{n:'Ders',m:1,rgb:[255,241,224],bri:255},{n:'Kamp ateşi',m:3,fx:byName('Kırmızı–Sarı ateş'),sp:5,bri:200},{n:'Okyanus',m:3,fx:byName('Mavi–Turkuaz dalga'),sp:3,bri:170},{n:'Kuzey ışıkları',m:3,fx:byName('Yeşil–Mor geçişli yılan'),sp:2,bri:160},{n:'Yıldızlı gece',m:3,fx:byName('Mavi zeminde beyaz yıldız'),sp:3,bri:120},{n:'Parti',m:5,snd:18,bri:255}];
+let mine=store.get('scenes',[]);
+const scnById=k=>k[0]==='b'?BASE[+k.slice(1)]:mine[+k.slice(1)];
+function renderScn(){renderQueue();$('#scn').innerHTML=[...BASE.map((s,i)=>['b'+i,s]),...mine.map((s,i)=>['m'+i,s])].map(([k,s])=>`<button class="li" data-k="${k}"><canvas class="pv" data-scn="${k}"></canvas><span><b>${esc(s.n)}</b><small>${scDesc(s)}</small></span>${k[0]==='m'?`<b class="x" data-del="${k.slice(1)}" role="button" aria-label="Sahneyi sil">×</b>`:'<span></span>'}</button>`).join('');watchPv()}
+const scDesc=s=>s.a?(animById(s.a)?.name||'Animasyon'):s.m===1?'Sabit renk':s.m===5?'Müzik: '+SND[s.snd-1].name:FX[s.fx-1].name;
+function renderAll(){renderTop();renderSw();renderFx();renderSnd();renderMod();renderSet()}
+let tid;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tid);tid=setTimeout(()=>e.classList.remove('on'),2400)}
+function sheet(h){$('#shc').innerHTML=h;$('#sh').classList.add('on')}
+function showHelp(){sheet(`<h3>Bu tarayıcı Bluetooth'a erişemiyor</h3><p>iPhone'da Safari ve Chrome lambaya bağlanamaz. Bunun yerine:</p><ol><li>App Store'dan ücretsiz <b>Bluefy</b> tarayıcısını indir.</li><li>Bu sayfanın adresini Bluefy'da aç.</li><li>Bluetooth izni ver ve <b>Bağlan</b>'a dokun.</li></ol><div class="row"><button class="go" data-close>Tamam</button></div>`)}
+function showMissing(){sheet(`<h3>Lambayı listede görmedin mi?</h3><p>Önce resmi BanlanX uygulamasını tamamen kapat; lamba aynı anda tek telefona bağlanabilir. Sonra tüm Bluetooth cihazlarını listeleyip lambanı seç.</p><div class="row"><button class="go ghost" data-close>Vazgeç</button><button class="go" data-all>Tüm cihazları göster</button></div>`)}
+
+/* ---------- Renk çarkı ---------- */
+const wh=$('#wh'),wx=wh.getContext('2d');let wheelBase;
+{const W=wh.width,r=W/2,im=wx.createImageData(W,W);for(let y=0;y<W;y++)for(let x=0;x<W;x++){const dx=x-r,dy=y-r,d=Math.hypot(dx,dy),o=(y*W+x)*4;if(d>r)continue;const c=hsv(Math.atan2(dy,dx)*180/Math.PI,Math.min(1,d/r));im.data[o]=c[0];im.data[o+1]=c[1];im.data[o+2]=c[2];im.data[o+3]=255}wx.putImageData(im,0,0);wheelBase=wx.getImageData(0,0,W,W)}
+function pick(e){const b=wh.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*wh.width,y=(e.clientY-b.top)/b.height*wh.height,r=wh.width/2,dx=x-r,dy=y-r,d=Math.min(r-1,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);
+  const c=hsv(a*180/Math.PI,d/r).map(Math.round);wx.putImageData(wheelBase,0,0);wx.beginPath();wx.arc(r+Math.cos(a)*d,r+Math.sin(a)*d,18,0,7);wx.lineWidth=6;wx.strokeStyle='#fff';wx.stroke();
+  if(S.mode===5&&SND[S.snd-1].colorable){S.rgb=c;send('fc',0x57,c);renderTop();save()}else setStatic(c,'Özel renk')}
+wh.addEventListener('pointerdown',e=>{wh.setPointerCapture(e.pointerId);pick(e)});
+wh.addEventListener('pointermove',e=>{if(e.buttons)pick(e)});
+
+/* ---------- Uygulamanın yönettiği modlar ---------- */
+let liveBri=null,TR=store.get('tr',1.5),prog=null,wl=null,tMin=store.get('tmin',20),sMin=store.get('smin',30),mStyle=0,mGain=1;
+function k2rgb(K){const t=K/100;let r,g,b;if(t<=66){r=255;g=99.47*Math.log(t)-161.12;b=t<=19?0:138.52*Math.log(t-10)-305.04}else{r=329.7*Math.pow(t-60,-.1332);g=288.12*Math.pow(t-60,-.0755);b=255}return[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))))}
+function out(rgb,bri){S.mode=1;S.rgb=rgb.map(v=>Math.max(0,Math.min(255,Math.round(v))));S.bri=Math.max(1,Math.min(255,Math.round(bri)));send('rgb',0x52,[...S.rgb,S.bri]);renderTop()}
+async function wake(on){try{if(on&&!wl&&navigator.wakeLock)wl=await navigator.wakeLock.request('screen');if(!on&&wl){await wl.release();wl=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&prog&&!prog.hidden){wl=null;wake(true)}});
+function startProg(p){if(!p.hidden&&!qAuto&&qRun)stopQueue();stopProg();prog=p;p.t0=Date.now();p.last=0;if(!p.hidden)wake(true);
+  S.mode=1;send('mode',0x53,[1,1]);if(!S.on){S.on=true;send('pw',0x50,[1])}if(p.name)S.name=p.name;p.tick(Date.now());renderAll()}
+function stopProg(){if(!prog)return;const p=prog;prog=null;liveBri=null;if(p.stop)p.stop();wake(false);renderMod();renderTop();save()}
+setInterval(()=>{if(prog){const now=Date.now();if(now-prog.last>=prog.every){prog.last=now;prog.tick(now)}}},40);
+function fadeTo(rgb,bri,name){const a=[...S.rgb],ab=S.bri,d=TR*1000;
+  startProg({hidden:true,every:80,name,tick(now){const f=Math.min(1,(now-this.t0)/d),e=f*f*(3-2*f);out(mix(a,rgb,e),ab+(bri-ab)*e);if(f>=1){S.name=name;stopProg();renderAll()}}})}
+const DAY=[[0,[255,55,15],22,'Gece kırmızısı'],[5.5,[255,55,15],22,'Gece kırmızısı'],[7,[255,140,60],130,'Gün doğumu'],[9,[255,214,170],215,'Sabah ışığı'],[12,[246,243,255],255,'Öğle beyazı'],[16,[255,228,196],235,'İkindi ışığı'],[18.5,[255,145,55],190,'Gün batımı'],[20.5,[255,105,35],110,'Akşam amberi'],[22.5,[255,55,15],38,'Gece kırmızısı'],[24,[255,55,15],22,'Gece kırmızısı']];
+function dayAt(h){for(let i=0;i<DAY.length-1;i++){const[a,c1,b1,n1]=DAY[i],[b,c2,b2]=DAY[i+1];if(h>=a&&h<=b){const f=(h-a)/(b-a||1);return{rgb:mix(c1,c2,f),bri:b1+(b2-b1)*f,name:f<.5?n1:DAY[i+1][3]}}}return{rgb:DAY[0][1],bri:22,name:DAY[0][3]}}
+const hourNow=()=>{const d=new Date();return d.getHours()+d.getMinutes()/60};
+$('#dayb').style.background='linear-gradient(90deg,'+Array.from({length:25},(_,h)=>{const x=dayAt(h);return hex(mul(x.rgb,.25+.75*x.bri/255))+' '+(h/24*100)+'%'}).join(',')+')';
+function renderDay(){const h=hourNow(),x=dayAt(h),d=new Date();$('#daym').style.left=`calc(${h/24*100}% - 2px)`;
+  $('#dayt').textContent=`Şu an ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}; lamba “${x.name.toLocaleLowerCase('tr')}” tonunda olur.`}
+function setBig(ms){const s=Math.ceil(ms/1000);$('#tbig').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function restore(p){if(p.mode===1){S.bri=p.bri;setStatic(p.rgb,p.name)}else if(p.mode===5)setSnd(p.snd);else setFx(p.fx);S.bri=p.bri;send('bri',0x51,[0,p.bri]);renderAll()}
+const breathK=e=>e<4?.05+.95*(e/4)*(e/4)*(3-2*e/4):e<11?1:.05+.95*(1-(e-11)/8)*(1-(e-11)/8);
+let fpre=store.get('fp','25,5'),NB=store.get('nb',0);
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const P={
+  focus:()=>{const[w,b]=fpre.split(',').map(Number),W=w*60000,B=b*60000;return{key:'focus',label:'Odaklanma',every:100,name:'Çalışma',tick(now){const cy=W+B,e=(now-this.t0)%cy,work=e<W,left=work?W-e:cy-e;
+      let k=work?1:.55;if(left<15000){const q=(15000-left)/1000;if(q<3)k*=.35+.65*(.5+.5*Math.cos(q*Math.PI*2))}
+      outLive(work?[255,236,214]:[80,255,140],S.bri*k);$('#fbig').textContent=mmss(left);$('#fph').textContent=work?'Çalışma':'Mola';
+      if(S.name!==(work?'Çalışma':'Mola')){S.name=work?'Çalışma':'Mola';renderTop()}},stop(){$('#fbig').textContent=mmss(+fpre.split(',')[0]*60000);$('#fph').textContent='Çalışma'}}},
+  breath:()=>({key:'breath',label:'Rahatlama',every:50,name:'4-7-8 nefesi',tick(now){const e=((now-this.t0)/1000)%19;outLive([120,140,255],S.bri*breathK(e));
+      const[ph,end]=e<4?['Nefes al',4]:e<11?['Tut',11]:['Ver',19];$('#bph').textContent=ph;$('#bct').textContent=Math.ceil(end-e)+' sn';if(S.name!==ph){S.name=ph;renderTop()}},
+    stop(){$('#bph').textContent='Hazır';$('#bct').textContent=''}}),
+  day:()=>({key:'day',label:'Gün ışığı',every:20000,name:'Gün ışığı',tick(){const x=dayAt(hourNow());S.name=x.name;outLive(x.rgb,(x.bri+(255-x.bri)*NB/100)*S.bri/255);renderTop();renderDay()}}),
+  timer:()=>{const prev={rgb:[...S.rgb],bri:S.bri,mode:S.mode,fx:S.fx,snd:S.snd,name:S.name},dur=tMin*60000;
+    return{key:'timer',label:'Zamanlayıcı',every:200,name:tMin+' dakika',tick(now){const e=now-this.t0,left=dur-e,f=Math.min(1,e/dur);
+      if(left>0){const c=f<.5?mix([30,230,70],[255,200,0],f*2):mix([255,200,0],[255,25,10],(f-.5)*2),p=left<60000?.35+.65*Math.abs(Math.sin(now/300)):1;out(c,255*p);setBig(left);S.name=$('#tbig').textContent+' kaldı'}
+      else if(left>-3600){out([255,25,10],Math.floor(-left/300)%2?20:255);setBig(0);S.name='Süre doldu'}
+      else{stopProg();toast('Süre doldu');restore(prev)}},stop(){setBig(tMin*60000)}}},
+  sleep:()=>{const a=[...S.rgb],ab=S.bri,dur=sMin*60000;return{key:'sleep',label:'Uykuya dalma',every:1000,name:'Uykuya dalma',tick(now){const f=Math.min(1,(now-this.t0)/dur);
+      out(mix(a,[255,22,0],Math.min(1,f*1.7)),Math.max(1,ab*Math.pow(1-f,1.6)));S.name=Math.ceil(sMin*(1-f))+' dakika kaldı';
+      if(f>=1){stopProg();setPower(false);toast('İyi uykular')}}}},
+};
+
+/* ---------- Müzik ışığı: 2-3 renk, ritme göre ---------- */
+const PRE={album:['Albüm kapağı'],sunset:['Gün batımı',[[255,90,30],[255,30,120],[140,40,255]]],ocean:['Okyanus',[[0,80,255],[0,220,255],[40,255,170]]],neon:['Neon',[[255,30,200],[0,230,255],[150,60,255]]],fire:['Ateş',[[255,25,0],[255,120,0],[255,200,20]]],forest:['Orman',[[30,255,80],[0,200,140],[200,255,40]]]};
+const mu=Object.assign({src:'sunset',n:3,r:'mic',style:2,bpm:120,react:'beat'},store.get('mu',{}));
+const saveMu=()=>store.set('mu',mu);
+const spot={pal:[],track:'',img:null,timer:0};
+function curPal(){const p=mu.src==='album'&&spot.pal.length?spot.pal:(PRE[mu.src]?.[1]||PRE.sunset[1]);return p.slice(0,mu.n)}
+let mic=null,bAvg=.1,mAvg=.1,peak={b:.01,m:.01,t:.01},taps=[];
+async function openMic(){if(!navigator.mediaDevices?.getUserMedia)throw new Error('yok');
+  const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const ctx=new (window.AudioContext||window.webkitAudioContext)(),an=ctx.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.5;ctx.createMediaStreamSource(st).connect(an);mic={st,ctx,an,buf:new Uint8Array(an.frequencyBinCount)}}
+function outLive(rgb,b){S.mode=1;S.rgb=rgb.map(v=>Math.max(0,Math.min(255,Math.round(v))));liveBri=Math.max(1,Math.min(255,b));send('rgb',0x52,[...S.rgb,Math.round(liveBri)])}
+async function startMusic(){
+  if(mu.src==='album'&&!tok){$('#spset').open=true;toast("Albüm renkleri için önce Spotify'a bağlan");return}
+  if(mu.r==='mic'){try{await openMic()}catch(e){toast('Mikrofon izni verilmedi. Bluefy ayarlarından mikrofona izin ver.');return}}
+  let idx=0,from=[...curPal()[0]],chg=0,flash=0,last=0,prevPh=1,beats=[],bpm=mu.r==='tempo'?mu.bpm:100,energy=.5,lv=0,auto=-1,autoAt=0;
+  startProg({key:'mus',label:'Müzik ışığı',every:40,name:PRE[mu.src][0],tick(now){
+    const pl=curPal(),n=pl.length;idx%=n;let level=0,beat=false;
+    if(mu.r==='mic'&&mic){const{an,buf,ctx}=mic;an.getByteFrequencyData(buf);
+      const hz=ctx.sampleRate/an.fftSize,band=(lo,hi)=>{let s=0,c=0;for(let i=Math.floor(lo/hz);i<=Math.ceil(hi/hz)&&i<buf.length;i++){s+=buf[i];c++}return s/c/255};
+      const r={b:band(30,160),m:band(300,2500),t:band(4000,11000)},L={};
+      for(const k in r){peak[k]=Math.max(peak[k]*.996,r[k],.02);L[k]=Math.min(1,r[k]/peak[k]*mGain*.9)}
+      $('#mb').style.height=Math.max(6,L.b*100)+'%';$('#mm').style.height=Math.max(6,L.m*100)+'%';$('#mt').style.height=Math.max(6,L.t*100)+'%';
+      const vb=r.b>bAvg*1.28&&L.b>.5&&now-last>230,vv=r.m>mAvg*1.22&&L.m>.5&&now-last>380;bAvg=bAvg*.93+r.b*.07;mAvg=mAvg*.95+r.m*.05;
+      if(mu.react==='vocal'){beat=vv;level=L.m}else if(mu.react==='both'){beat=vb;level=Math.max(L.b,L.m*.6)}else{beat=vb;level=L.b}
+      energy=energy*.995+Math.max(L.b,L.m)*.005;
+      if(beat){beats.push(now);beats=beats.filter(x=>now-x<8000);if(beats.length>=5){const iv=beats.slice(1).map((x,i)=>x-beats[i]).sort((a,b)=>a-b),med=iv[iv.length>>1];let b=60000/med;while(b<70)b*=2;while(b>180)b/=2;bpm=bpm*.8+b*.2}}}
+    else if(mu.r==='tempo'){bpm=mu.bpm;const per=60000/bpm,ph=((now-this.t0)%per)/per;beat=ph<prevPh;prevPh=ph;level=Math.exp(-ph*5);energy=.6}
+    else{level=1;beat=now-last>5000||!last}
+    /* şarkıya göre: hızlı ve enerjik parçada keskin, yavaş parçada yumuşak */
+    let st=mu.style;if(st===2){const fast=bpm>=104&&energy>.3;if(auto<0||mu.r==='tempo'||(now-autoAt>6000&&auto!==(fast?0:1))){auto=fast?0:1;autoAt=now}st=mu.r==='none'?1:auto}
+    const slow=st===1,bi=60000/bpm;
+    if(beat){last=now;flash=1;if(st===0||mu.r==='none'){from=[...S.rgb];idx=(idx+1)%n;chg=now}}
+    flash*=slow?.9:.78;lv=slow?lv*.88+level*.12:level;
+    let c,f;
+    if(mu.r==='none'){c=mix(from,pl[idx],Math.min(1,(now-chg)/2500));f=1}
+    else if(!slow){c=mix(from,pl[idx],Math.min(1,(now-chg)/Math.min(140,bi*.25)));f=.25+.75*Math.max(flash,lv*.6)}
+    else{const per=8*bi,a=((now-this.t0)/per)%n,j=Math.floor(a),e=a-j,g=e*e*(3-2*e);c=mix(pl[j],pl[(j+1)%n],g);f=.3+.7*Math.max(lv,flash*.5)}
+    if(now-(this.ms||0)>700){this.ms=now;$('#mstat').textContent=mu.r==='none'?'Renkler birkaç saniyede bir yumuşakça geçer.':(mu.r==='mic'&&beats.length<5?'Tempo algılanıyor…':`Tempo yaklaşık ${Math.round(bpm)} vuruş/dk: `+(slow?'yavaş parça, renkler yumuşakça akıyor.':'hızlı parça, renkler vuruşta değişiyor.'))}
+    outLive(c,S.bri*f);if(now-(this.rt||0)>300){this.rt=now;S.name=mu.src==='album'&&spot.title?spot.title:PRE[mu.src][0];renderTop()}},
+    stop(){$('#mstat').textContent='';clearInterval(spot.timer);if(mic){mic.st.getTracks().forEach(t=>t.stop());mic.ctx.close();mic=null}['#mb','#mm','#mt'].forEach(s=>$(s).style.height='6%')}});
+  if(mu.src==='album')spPoll()}
+function tapTempo(){const now=Date.now();taps=taps.filter(t=>now-t<3000);taps.push(now);
+  if(taps.length>=2){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1);mu.bpm=Math.max(50,Math.min(200,Math.round(60000/iv)));saveMu();if(prog?.key==='mus')prog.t0=now;renderMus()}}
+function renderMus(){const run=prog?.key==='mus';
+  $('#psrc').innerHTML=Object.entries(PRE).map(([k,v])=>`<button class="chip ${mu.src===k?'on':''}" data-src="${k}">${v[0]}</button>`).join('');
+  $$('#pcnt .chip').forEach(b=>b.classList.toggle('on',+b.dataset.n===mu.n));
+  $$('#rsrc .chip').forEach(b=>b.classList.toggle('on',b.dataset.r===mu.r));
+  $$('#mst .chip').forEach(b=>b.classList.toggle('on',+b.dataset.ms===mu.style));$$('#mreact .chip').forEach(b=>b.classList.toggle('on',b.dataset.rc===mu.react));
+  $('#mst').parentElement.hidden=mu.r==='none';$('#micw').hidden=mu.r!=='mic';$('#tempow').hidden=mu.r!=='tempo';
+  $('#rhint').textContent={mic:'Telefon odadaki sesi dinler. Telefon hoparlörü, Bluetooth hoparlör ya da bilgisayar hoparlörü fark etmez; yeter ki ses odada çalsın.',tempo:'Kulaklıkla dinlerken: şarkının ritmine birkaç kez dokun, lamba o tempoda atar. Ses odaya çıkmadığı için ritmi duyamaz, sen verirsin.',none:'Renkler birkaç saniyede bir yumuşakça birbirine geçer.'}[mu.r];
+  $('#bpmv').textContent=mu.bpm;$('#bpm').value=mu.bpm;pct($('#bpm'));pct($('#mg'));
+  const pl=curPal();$('#spal').innerHTML=pl.map(c=>`<i style="background:${hex(c)}"></i>`).join('');
+  const alb=mu.src==='album';
+  if(alb&&spot.img){if(!$('#cov').contains(spot.img)){$('#cov').innerHTML='';$('#cov').append(spot.img)}}
+  else $('#cov').innerHTML=`<i style="display:block;width:100%;height:100%;background:linear-gradient(135deg,${pl.map(hex).join(',')})"></i>`;
+  $('#spt').textContent=alb?(spot.title||(tok?'Spotify bağlı':'Albüm kapağı')):'Müzik ışığı';
+  $('#sps').textContent=alb?(spot.sub||(tok?"Spotify'da bir şarkı başlat, kapağın renkleri gelir.":"Aşağıdan Spotify'a bağlan.")):'Lamba '+mu.n+' renkle müziğin ritmine göre yanar.';
+  $('#spgo').textContent=tok?'Spotify bağlantısını kes':"Spotify'a bağlan";$('#spsum').textContent=tok?'Spotify bağlantısı: bağlı':'Spotify bağlantısı';
+  $('#m-mus').classList.toggle('run',run);$('.art2').hidden=!!(alb&&tok&&spot.title);
+  applyTheme()}
+
+/* ---------- Şimdi çalıyor: kapağa göre renklenen ekran ---------- */
+function applyTheme(){const on=!!(tok&&spot.title&&spot.url&&spot.pal.length);document.body.classList.toggle('art',on);
+  if(on){$$('#artbg i').forEach(i=>i.style.backgroundImage=`url("${spot.url}")`);document.documentElement.style.setProperty('--artbase',hex(spot.base||mul(spot.pal[0],.35)));$('meta[name=theme-color]').content=hex(spot.base||[17,15,21])}
+  else $('meta[name=theme-color]').content='#110f15'}
+const mmss2=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function renderNP(){const show=!!(tok&&spot.title);$('#np').hidden=!show;applyTheme();if(!show)return;
+  $('#npt').textContent=spot.title;$('#npa').textContent=spot.sub;if(spot.url&&$('#npc').src!==spot.url)$('#npc').src=spot.url;
+  const p=Math.min(spot.dur||1,(spot.prog||0)+(spot.playing?Date.now()-(spot.at||Date.now()):0));
+  $('#npb').style.width=p/(spot.dur||1)*100+'%';$('#npe').textContent=mmss2(p);$('#npr').textContent='-'+mmss2((spot.dur||0)-p);
+  $('#npi').innerHTML=spot.playing?'<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>':'<path d="M7 4.5v15L19.5 12z"/>';
+  const run=prog?.key==='mus'&&mu.src==='album';$('#nplamp').textContent=run?'Lamba bu şarkıyla yanıyor':'Lambayı bu şarkıya bağla';$('#nplamp').classList.toggle('ghost',run)}
+setInterval(()=>{if(spot.playing&&!$('#np').hidden)renderNP()},500);
+setInterval(()=>{if(tok&&document.visibilityState==='visible')spPoll()},5000);
+async function spCtl(a){try{if(Date.now()>tok.e)await spToken({grant_type:'refresh_token',refresh_token:tok.r});
+  const [m,path]=a==='prev'?['POST','/me/player/previous']:a==='next'?['POST','/me/player/next']:[spot.playing?'PUT':'PUT',spot.playing?'/me/player/pause':'/me/player/play'];
+  const r=await fetch('https://api.spotify.com/v1'+path,{method:m,headers:{Authorization:'Bearer '+tok.a}});
+  if(r.status===401&&a){toast("Spotify'a yeniden bağlan; çalma kontrolü için yeni izin gerekiyor");return}
+  if(!r.ok&&r.status!==204){toast(r.status===403?'Çalma kontrolü Spotify Premium gerektirir':'Önce Spotify uygulamasında bir şarkı başlat');return}
+  if(a==='toggle'){spot.playing=!spot.playing;spot.prog=spot.prog+(Date.now()-spot.at);spot.at=Date.now();renderNP()}setTimeout(spPoll,700)}catch(e){toast('Spotify\'a ulaşılamadı')}}
+/* ---------- Spotify: çalan şarkının kapağı ---------- */
+const RU=location.origin+location.pathname;
+let tok=store.get('sp_tok',null),cid=store.get('sp_cid','');
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function spLogin(){
+  if(!cid){toast('Önce Client ID gir');$('#cid').focus();return}
+  if(!crypto.subtle){toast('Spotify girişi için sayfa https adresinden açılmalı');return}
+  const v=b64u(crypto.getRandomValues(new Uint8Array(48)));store.set('sp_ver',v);
+  const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:cid,scope:'user-read-currently-playing user-read-playback-state user-modify-playback-state',redirect_uri:RU,code_challenge_method:'S256',code_challenge:ch})}
+async function spToken(body){const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:cid,...body})});
+  if(!r.ok)throw new Error('token');const j=await r.json();tok={a:j.access_token,r:j.refresh_token||tok?.r,e:Date.now()+j.expires_in*1000-60000};store.set('sp_tok',tok);return tok}
+async function spApi(path){if(!tok)throw new Error('login');if(Date.now()>tok.e)await spToken({grant_type:'refresh_token',refresh_token:tok.r});
+  let r=await fetch('https://api.spotify.com/v1'+path,{headers:{Authorization:'Bearer '+tok.a}});
+  if(r.status===401){await spToken({grant_type:'refresh_token',refresh_token:tok.r});r=await fetch('https://api.spotify.com/v1'+path,{headers:{Authorization:'Bearer '+tok.a}})}
+  if(r.status===204)return null;if(!r.ok)throw new Error('api '+r.status);return r.json()}
+function extract(im){const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d');x.drawImage(im,0,0,48,48);const d=x.getImageData(0,0,48,48).data,bins={};
+  {let br=0,bg=0,bb=0,bn=0,ab={};for(let i=0;i<d.length;i+=4){const k=(d[i]>>5)+'-'+(d[i+1]>>5)+'-'+(d[i+2]>>5),o=ab[k]||(ab[k]={r:0,g:0,b:0,n:0});o.r+=d[i];o.g+=d[i+1];o.b+=d[i+2];o.n++}
+   const top=Object.values(ab).sort((a,b)=>b.n-a.n)[0],base=[top.r/top.n,top.g/top.n,top.b/top.n],m=Math.max(...base,1),k=Math.min(1.4,95/m);spot.base=base.map(q=>Math.round(Math.min(255,q*k)))}
+  for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),s=mx?(mx-mn)/mx:0,v=mx/255;if(v<.2||s<.22)continue;
+    let h=mx===r?(g-b)/(mx-mn):mx===g?2+(b-r)/(mx-mn):4+(r-g)/(mx-mn);h=(h*60+360)%360;
+    const k=Math.floor(h/15),o=bins[k]||(bins[k]={r:0,g:0,b:0,n:0,w:0,h:0});o.r+=r;o.g+=g;o.b+=b;o.h+=h;o.n++;o.w+=s*s*v}
+  const l=Object.values(bins).map(o=>({c:[o.r/o.n,o.g/o.n,o.b/o.n],h:o.h/o.n,w:o.w})).sort((a,b)=>b.w-a.w),pick=[];
+  for(const o of l){if(pick.length>=3)break;if(pick.every(p=>{const dh=Math.abs(p.h-o.h);return Math.min(dh,360-dh)>35}))pick.push(o)}
+  const pl=pick.map(o=>{const m=Math.max(...o.c,1);return o.c.map(q=>q/m*255)});
+  if(!pl.length)pl.push([255,214,170]);if(pl.length<2)pl.push(mix(pl[0],[255,255,255],.55));if(pl.length<3)pl.push(mix(pl[0],[0,0,0],.4).map(q=>q*1.3));return pl}
+async function spPoll(){try{const j=await spApi('/me/player/currently-playing');
+  if(!j||!j.item){spot.title='';spot.playing=false;spot.sub="Spotify'da bir şarkı başlat, kapağın renkleri gelir.";renderMus();renderNP();return}
+  spot.prog=j.progress_ms||0;spot.dur=j.item.duration_ms||1;spot.playing=!!j.is_playing;spot.at=Date.now();renderNP();
+  const it=j.item,id=it.id||it.uri;if(id===spot.track)return;spot.track=id;spot.title=it.name;spot.sub=(it.artists||[]).map(a=>a.name).join(', ')||it.show?.name||'';renderMus();
+  const url=(it.album?.images||it.images||[]).slice(-2)[0]?.url;if(!url)return;
+  const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{spot.pal=extract(im);spot.img=im;spot.url=(it.album?.images||it.images||[])[0]?.url||url;renderMus();renderNP()}catch(e){toast('Kapağın renkleri okunamadı')}};im.src=url}
+  catch(e){if(e.message==='login'||e.message==='token'){tok=null;store.set('sp_tok',null);if(prog?.key==='mus'&&mu.src==='album')stopProg();renderMus();toast('Spotify oturumu sona erdi, yeniden bağlan')}}}
+(async()=>{const q=new URLSearchParams(location.search),code=q.get('code');if(!code&&!q.get('error'))return;history.replaceState(null,'',RU);
+  if(q.get('error')){toast('Spotify girişi iptal edildi');return}
+  try{await spToken({grant_type:'authorization_code',code,redirect_uri:RU,code_verifier:store.get('sp_ver','')});toast('Spotify bağlandı');mu.src='album';saveMu();$$('.tab').find(t=>t.dataset.t==='muzik').click();spPoll();renderMus()}catch(e){toast("Spotify girişi tamamlanamadı. Client ID ve Redirect URI'yi kontrol et.")}})();
+
+function renderMod(){const k=prog&&!prog.hidden?prog.key:null;
+  const lab={day:['Gün ışığını başlat','Gün ışığını durdur'],timer:['Zamanlayıcıyı başlat','Zamanlayıcıyı durdur'],sleep:['Uyku modunu başlat','Uyku modunu durdur'],mus:['Müzik ışığını başlat','Müzik ışığını durdur'],focus:['Odaklanmayı başlat','Odaklanmayı durdur'],breath:['Rahatlamayı başlat','Rahatlamayı durdur']};
+  $$('[data-go]').forEach(b=>{const g=b.dataset.go;b.textContent=lab[g][k===g?1:0];b.closest('.mod').classList.toggle('run',k===g)});
+  $('#tpre').innerHTML=[5,10,20,25,45,60].map(m=>`<button class="chip ${m===tMin?'on':''}" data-tm="${m}">${m} dk</button>`).join('');
+  $('#spre').innerHTML=[10,20,30,45,60].map(m=>`<button class="chip ${m===sMin?'on':''}" data-sm="${m}">${m} dk</button>`).join('');
+  if(k!=='timer')setBig(tMin*60000);renderDay();renderMus();
+  $('#fpre').innerHTML=['25,5','50,10','90,15'].map(v=>`<button class="chip ${v===fpre?'on':''}" data-fp="${v}">${v.replace(',',' / ')} dk</button>`).join('');if(k!=='focus')$('#fbig').textContent=mmss(+fpre.split(',')[0]*60000);
+  $('#stl').innerHTML=[0,1,15,30,60].map(m=>`<button class="chip ${m===stSel?'on':''}" data-st="${m}">${m?m+' dk':'Kapalı'}</button>`).join('');
+  $('#nb').value=NB;pct($('#nb'));$('#nbv').textContent=NB?'%'+NB:'Doğal';renderSch();
+  const t=$('#tr');t.value=TR;pct(t);$('#trv').textContent=TR===0?'Anında':String(TR).replace('.',',')+' sn'}
+
+/* ---------- Atmosfer animasyonları: lambanın tamamı tek renkte, uygulama yönetir ---------- */
+const nz=x=>{const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return rnd(i)*(1-u)+rnd(i+1)*u};
+const cyc=(pl,x,s)=>{const n=pl.length,a=((x%n)+n)%n,j=Math.floor(a),f=a-j,g=f<1-s?0:(f-(1-s))/s,e=g*g*(3-2*g);return mix(pl[j],pl[(j+1)%n],e)};
+const storm=t=>{const s=Math.floor(t*6),hit=rnd(s*1.7)>.965||(rnd(s*1.7-1.7)>.965&&rnd(s)>.5);return hit?[[220,230,255],1]:[[15,25,90],.3+.1*nz(t)]};
+const ANIMS=[
+ ['candle','Mum ışığı','Sıcak, titrek alev',t=>[[255,120,28],.55+.45*nz(t*7)*nz(t*2.3+9)]],
+ ['fireplace','Şömine','Kor ve alev',t=>[mix([255,40,0],[255,150,20],nz(t*2)),.5+.5*nz(t*9)]],
+ ['lava','Lav lambası','Kırmızı-mor akış',t=>[mix([255,20,40],[160,20,255],.5+.5*Math.sin(t*.6)),.85]],
+ ['aurora','Kuzey ışıkları','Yeşil, turkuaz ve mor',t=>[cyc([[30,255,120],[0,200,200],[150,60,255]],t/4,1),.6+.4*nz(t*.8)]],
+ ['sunset','Gün batımı','Turuncudan laciverte',t=>[cyc([[255,120,20],[255,40,90],[90,30,200],[20,30,120]],t/5,1),.9]],
+ ['storm','Fırtına','Gece mavisi ve şimşek',storm],
+ ['heart','Kalp atışı','Çift vuruşlu nabız',t=>{const p=fr(t/1.1),k=Math.max(Math.exp(-Math.pow((p-.05)/.04,2)),.8*Math.exp(-Math.pow((p-.25)/.05,2)));return[[255,20,50],.08+.92*k]}],
+ ['disco','Disko','Ritmik renk sıçramaları',t=>{const s=Math.floor(t*2.5);return[hsv(rnd(s)*360),.4+.6*Math.exp(-fr(t*2.5)*3)]}],
+ ['police','Polis','Kırmızı-mavi çakar',t=>{const p=fr(t/1.2),q=fr(p*2),on=q<.15||(q>.25&&q<.4);return[p<.5?[255,0,20]:[0,40,255],on?1:.02]}],
+ ['strobe','Flaş','Hızlı yanıp sönme',t=>[[255,255,255],fr(t*4)<.3?1:0]],
+ ['lighthouse','Deniz feneri','Karanlıkta dönen ışık',t=>[[255,235,190],.04+.96*Math.pow(Math.max(0,Math.sin(t*1.1)),16)]],
+ ['tv','TV ışığı','Televizyon izleniyor gibi',t=>{const s=Math.floor(t*1.3+nz(t)*2);return[mix([120,160,255],[255,230,210],rnd(s)),.45+.4*rnd(s+.5)+.15*nz(t*12)]}],
+ ['burst','Renk patlaması','Parlayıp sönen renkler',t=>{const s=Math.floor(t/1.4);return[hsv(rnd(s*3)*360,.9),Math.exp(-fr(t/1.4)*3.5)]}],
+ ['neon','Neon şehir','Pembe, mor ve turkuaz',t=>[cyc([[255,30,180],[150,40,255],[0,230,255]],t/3,.3),nz(t*15)>.08?1:.25]],
+ ['night','Yıldızlı gece','Lacivert ve parıltılar',t=>{const w=Math.pow(Math.max(0,Math.sin(t*3.1)*Math.sin(t*1.7)),6);return[mix([20,30,140],[200,210,255],w),.35+.5*w]}],
+ ['forest','Orman','Yeşiller ve güneş lekeleri',t=>[mix([20,160,40],[200,255,80],nz(t*.7)),.7+.3*nz(t*2)]],
+ ['pastel','Pastel','Yumuşak açık tonlar',t=>[cyc([[255,170,200],[170,200,255],[200,255,200],[255,230,170]],t/4,1),.8]],
+ ['glacier','Buzul','Buz mavisi ve beyaz',t=>[mix([60,170,255],[230,245,255],.5+.5*Math.sin(t*.5)),.8]],
+ ['volcano','Volkan','Kor ve ani patlamalar',t=>{const s=Math.floor(t*1.5),b=rnd(s)>.8?Math.exp(-fr(t*1.5)*4):0;return[mix([180,10,0],[255,160,20],b),.35+.65*b]}],
+ ['xmas','Yılbaşı','Kırmızı, yeşil ve altın',t=>[cyc([[255,20,20],[20,220,60],[255,190,40]],t/2,.25),1]],
+ ['halloween','Cadılar Bayramı','Turuncu ve mor',t=>[cyc([[255,100,0],[130,0,255]],t/2.2,.4),nz(t*10)>.1?1:.3]],
+ ['weather','Hava durumu','Dışarıdaki havayı yansıtır',t=>wxColor(t)],
+].map(([id,name,sub,fn])=>({id,name,sub,fn}));
+const h2r=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));
+let customs=store.get('anims',[]),ed=null;
+const customFn=a=>{const pl=a.cols.map(h2r);return t=>{const x=t/a.dur;
+  if(a.style==='breath'){const j=Math.floor(x)%pl.length;return[pl[j],.05+.95*Math.pow(Math.sin(Math.PI*fr(x)),2)]}
+  return[cyc(pl,x,a.style==='hard'?.02:1),1]}};
+function animById(id){const a=ANIMS.find(a=>a.id===id);if(a)return a;const c=customs.find(c=>c.id===id);return c?{...c,sub:'Kendi animasyonun',fn:customFn(c)}:null}
+const sf=()=>.4+S.speed*.12;
+function startAnim(id){const a=animById(id);if(!a)return;let wt=0;if(id==='weather'){loadWx();wt=setInterval(()=>loadWx(),30*60000)}
+  startProg({key:'anim',aid:id,label:'Animasyon',every:50,name:a.name,tick(now){this.tt=(this.tt||0)+(now-(this.pn||now))/1000*sf();this.pn=now;const r=a.fn(this.tt);outLive(r[0],S.bri*r[1])},stop(){clearInterval(wt)}})}
+function openEditor(id){const c=customs.find(c=>c.id===id);ed=c?JSON.parse(JSON.stringify(c)):{id:'',name:'',cols:['#ff6a00','#ff2d95','#7b2dff'],style:'soft',dur:3};drawEditor()}
+function drawEditor(){sheet(`<h3>${ed.id?'Animasyonu düzenle':'Yeni animasyon'}</h3><form id="aef" style="display:grid;gap:14px">
+  <input class="field" id="edn" maxlength="24" placeholder="Adı, örneğin: Odam" value="${esc(ed.name)}">
+  <canvas class="pv" data-pv="ed"></canvas>
+  <div><div class="lbl"><span>Renkler (2 ile 6 arası)</span></div><div class="cols">${ed.cols.map((c,i)=>`<label class="cin"><input type="color" value="${c}" data-ci="${i}" aria-label="Renk ${i+1}">${ed.cols.length>2?`<b data-cr="${i}" role="button" aria-label="Rengi kaldır">×</b>`:''}</label>`).join('')}${ed.cols.length<6?'<button type="button" class="cadd" data-cadd="1" aria-label="Renk ekle">+</button>':''}</div></div>
+  <div><div class="lbl"><span>Geçiş tarzı</span></div><div class="tg">${[['soft','Yumuşak'],['hard','Sert'],['breath','Nefes']].map(([k,n])=>`<button type="button" class="chip ${ed.style===k?'on':''}" data-es="${k}">${n}</button>`).join('')}</div></div>
+  <div><div class="lbl"><span>Her rengin süresi</span><output id="edv">${String(ed.dur).replace('.',',')} sn</output></div><input type="range" id="edd" min="0.5" max="10" step="0.5" value="${ed.dur}" aria-label="Her rengin süresi"></div>
+  <div class="row">${ed.id?'<button type="button" class="go ghost" data-edel="1">Sil</button>':''}<button type="button" class="go ghost" data-close>Vazgeç</button><button class="go">Kaydet ve oynat</button></div></form>`);watchPv();pct($('#edd'))}
+
+/* hava durumu: Open-Meteo, anahtar gerektirmez */
+let WX=store.get('wx',{city:'İstanbul',lat:41.01,lon:28.98}),wxNow=null,wxErr=false;
+const wxText=c=>c<=1?'açık':c<=3?'bulutlu':c<=48?'sisli':c<=57?'çiseliyor':c<=67?'yağmurlu':c<=77?'karlı':c<=82?'sağanak yağışlı':c<=86?'kar sağanağı':'gök gürültülü';
+async function loadWx(force){if(wxNow&&!force&&Date.now()-wxNow.at<30*60000)return;
+  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${WX.lat}&longitude=${WX.lon}&current=temperature_2m,weather_code,is_day`);const j=await r.json();
+    wxNow={at:Date.now(),t:j.current.temperature_2m,c:j.current.weather_code,d:j.current.is_day};wxErr=false}catch(e){wxErr=true}renderSet()}
+function wxColor(t){if(!wxNow)return[[255,200,120],.7];const c=wxNow.c,d=wxNow.d;
+  if(c>=95)return storm(t);
+  if((c>=71&&c<=77)||c===85||c===86)return[mix([180,210,255],[255,255,255],.5+.5*Math.sin(t*2)),.7+.3*nz(t*4)];
+  if((c>=51&&c<=67)||(c>=80&&c<=82))return[mix([0,60,255],[0,170,255],.5+.5*Math.sin(t*1.5)),.75];
+  if(c===45||c===48)return[[160,170,185],.45];
+  if(c>=2)return[mix([150,165,200],[205,210,225],nz(t*.4)),d?.8:.4];
+  return d?[[255,190,80],.95]:[[40,50,170],.35]}
+
+/* uyku zamanlayıcısı ve zamanlanmış açma/kapama */
+let stSel=0,stEnd=0,stBri=0,sch=store.get('sch',[]);
+function setSleepT(m){stSel=m;if(stBri&&S.bri<stBri)setBri(stBri);stBri=0;stEnd=m?Date.now()+m*60000:0;renderMod();if(m)toast(m+' dakika sonra lamba kapanacak')}
+setInterval(()=>{if(stEnd){const left=stEnd-Date.now();
+    if(left<=0){setPower(false);if(stBri){S.bri=stBri;save()}stBri=0;stEnd=0;stSel=0;renderMod();toast('Uyku zamanlayıcısı lambayı kapattı')}
+    else{if(left<=60000){if(!stBri)stBri=S.bri;setBri(Math.max(3,Math.round(stBri*left/60000)))}$('#stt').textContent='Lamba '+mmss(left)+' sonra kapanacak. Son dakikada yavaşça kararır.'}}
+  else $('#stt').textContent='Seçtiğin sürenin son dakikasında yavaşça kararır, sonra lamba kapanır.';
+  const d=new Date(),hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),day=d.toDateString();
+  for(const s of sch)if(s.en&&s.t===hm&&s.last!==day){s.last=day;store.set('sch',sch);setPower(s.a==='on');toast('Zamanlama: lamba '+(s.a==='on'?'açıldı':'kapandı'))}},1000);
+function renderSch(){$('#schl').innerHTML=sch.length?sch.map((s,i)=>`<button class="li ${s.en?'':'off'}" data-sen="${i}"><span class="tm">${s.t}</span><span><b>${s.a==='on'?'Aç':'Kapat'}</b><small>${s.en?'Her gün':'Kapalı'}</small></span><b class="x" data-sdel="${i}" role="button" aria-label="Zamanlamayı sil">×</b></button>`).join(''):'<p class="empty" style="padding:0">Henüz zamanlama yok.</p>'}
+function addSch(){sheet(`<h3>Zamanlama ekle</h3><form id="schf" style="display:grid;gap:14px"><input class="field" type="time" id="scht" value="19:00" required aria-label="Saat"><div class="tg" style="grid-template-columns:1fr 1fr" id="scha"><button type="button" class="chip on" data-sa="on">Aç</button><button type="button" class="chip" data-sa="off">Kapat</button></div><div class="row"><button type="button" class="go ghost" data-close>Vazgeç</button><button class="go">Ekle</button></div></form>`)}
+
+/* sahne sırası */
+let queue=store.get('queue',[]),qMin=store.get('qmin',5),qi=0;
+function renderQueue(){queue=queue.filter(k=>scnById(k));
+  $('#ql').innerHTML=queue.length?queue.map((k,i)=>`<div class="li"><canvas class="pv" data-scn="${k}"></canvas><span><b>${esc(scnById(k).n)}</b><small>${i+1}. sırada${qRun&&i===qi?', şimdi oynuyor':''}</small></span><button class="x" data-qdel="${i}" aria-label="Sıradan çıkar">×</button></div>`).join(''):'<p class="empty" style="padding:0">Sıra boş. Sahne ekleyip süreyi seç.</p>';
+  $('#qdur').innerHTML=[1,5,15,30,60].map(m=>`<button class="chip ${m===qMin?'on':''}" data-qm="${m}">${m} dk</button>`).join('');
+  $('#qgo').textContent=qRun?'Sırayı durdur':'Sırayı başlat';$('#qgo').classList.toggle('ghost',!!qRun);watchPv()}
+function qPlay(){const s=scnById(queue[qi]);if(!s)return;qAuto=true;try{playScene(s)}finally{qAuto=false}renderQueue()}
+function startQueue(){if(queue.length<2){toast('Sıraya en az 2 sahne ekle');return}qi=0;qRun=setInterval(()=>{qi=(qi+1)%queue.length;qPlay()},qMin*60000);qPlay()}
+function stopQueue(){clearInterval(qRun);qRun=null;renderQueue()}
+
+/* ayarlar */
+function renderSet(){$('#cord').innerHTML=['RGB','RBG','GRB','GBR','BRG','BGR'].map(o=>`<button class="chip ${o===ORD?'on':''}" data-o="${o}">${o}</button>`).join('');
+  $('#gam').classList.toggle('on',GAM);
+  $('#wxt').textContent=wxErr?'Hava bilgisi alınamadı. İnternet bağlantısını kontrol et.':wxNow?`${WX.city}: ${Math.round(wxNow.t)}°C, ${wxText(wxNow.c)}`:WX.city+': yükleniyor…'}
+function lampTest(step){
+  if(step===1){S.speed=5;S.dir=1;send('sp',0x54,[5]);send('dir',0x56,[1]);setFx(1);sheet(`<h3>Lamba testi, 1. adım</h3><p>Lambada renkler aşağıdan yukarı doğru akıyor mu?</p><div class="row"><button class="go ghost" data-lt="n1">Hayır, tek renk</button><button class="go" data-lt="y1">Evet, akıyor</button></div>`)}
+  else if(step===2){setFx(byName('Kırmızı meteor'));sheet(`<h3>Lamba testi, 2. adım</h3><p>Lamba boyunca kayan kırmızı bir ışık görüyor musun?</p><div class="row"><button class="go ghost" data-lt="n2">Hayır</button><button class="go" data-lt="y2">Evet</button></div>`)}
+  else if(step==='ok')sheet(`<h3>Lamban tam uyumlu</h3><p>Her piksel ayrı yanabiliyor; 146 efektin hepsi lambada çalışır.</p><div class="row"><button class="go" data-close>Tamam</button></div>`);
+  else sheet(`<h3>Efektler tam görünmüyor</h3><p>Lamba ya bağlı değil ya da resmi BanlanX uygulamasında lamba tipi farklı ayarlanmış. Önce bağlantıyı kontrol et; sorun sürerse BanlanX uygulamasında ışık tipini “SPI RGB” yap ya da bana yaz.</p><div class="row"><button class="go" data-close>Tamam</button></div>`)}
+
+/* ---------- Olaylar ---------- */
+$('#cbtn').onclick=()=>connect(false);
+$('#pw').onclick=()=>setPower(!S.on);
+$('#bri').oninput=e=>setBri(+e.target.value);
+$$('.tab').forEach(t=>t.onclick=()=>{$$('.tab').forEach(x=>x.classList.toggle('on',x===t));$$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+t.dataset.t));
+  if(t.dataset.t==='sahne')renderScn();if(t.dataset.t==='ayar'){loadWx();renderSet()}if(t.dataset.t==='muzik'&&tok&&mu.src==='album'&&prog?.key!=='mus')spPoll();if(innerWidth<960){const r=$('.ctrls').getBoundingClientRect().top+scrollY-8;if(scrollY>r)scrollTo({top:r})}});
+$('#sws').onclick=e=>{const i=e.target.dataset.i;if(i!=null)setStatic(SW[i][1],SW[i][0],1)};
+$('#whs').onclick=e=>{const i=e.target.dataset.i;if(i!=null)setStatic(WH[i][1],WH[i][0],1)};
+$('#kel').oninput=e=>{const K=+e.target.value;$('#kv').textContent=K+' K';setStatic(k2rgb(K),'Beyaz, '+K+' K')};
+$('#cats').onclick=e=>{const c=e.target.dataset.c;if(c){cat=c;store.set('cat',c);renderFx()}};
+$('#q').oninput=renderFx;
+$('#fxg').onclick=e=>{const ce=e.target.closest('[data-ed]');if(ce){openEditor(ce.dataset.ed);return}if(e.target.closest('[data-new]')){openEditor();return}
+  const v=e.target.closest('[data-v]');if(v){const id=v.dataset.v.startsWith('a:')?v.dataset.v:+v.dataset.v;favs.has(id)?favs.delete(id):favs.add(id);store.set('favs',[...favs]);v.classList.toggle('on',favs.has(id));if(cat==='Favoriler')renderFx();else fxKey='';return}
+  const a=e.target.closest('[data-a]');if(a){startAnim(a.dataset.a);return}
+  const f=e.target.closest('[data-f]');if(f)setFx(+f.dataset.f)};
+$('#fxp').onclick=()=>setFx((S.fx+FX.length-2)%FX.length+1);
+$('#fxnx').onclick=()=>setFx(S.fx%FX.length+1);
+$('#sp').oninput=e=>{S.speed=+e.target.value;send('sp',0x54,[S.speed]);renderFx();save()};
+$('#ln').oninput=e=>{S.len=+e.target.value;send('ln',0x55,[S.len]);renderFx();save()};
+$('#dirb').onclick=()=>{S.dir=S.dir?0:1;send('dir',0x56,[S.dir]);renderFx();save()};
+$('#pauseb').onclick=()=>{S.pause=!S.pause;send('play',0x5D,[S.pause?0:1]);renderFx();save()};
+$('#loopb').onclick=()=>{S.loop=!S.loop;send('loop',0x58,[S.loop?1:0]);renderFx();toast(S.loop?'Efektler sırayla kendiliğinden değişecek':'Sırayla değişme kapandı');save()};
+$('#snd').onclick=e=>{const s=e.target.closest('[data-s]');if(s)setSnd(+s.dataset.s)};
+$('#gn').oninput=e=>{S.gain=+e.target.value;send('gn',0x5A,[S.gain]);renderSnd();save()};
+$('#ins').onclick=e=>{const i=e.target.dataset.in;if(i!=null){S.inp=+i;send('in',0x59,[S.inp]);renderSnd();save()}};
+$('#scn').onclick=e=>{const d=e.target.closest('[data-del]');if(d){mine.splice(+d.dataset.del,1);store.set('scenes',mine);renderScn();return}
+  const k=e.target.closest('[data-k]');if(k)playScene(scnById(k.dataset.k))};
+function playScene(s){if(s.a){S.bri=s.bri;startAnim(s.a);toast(s.n+' açıldı');return}if(s.m===1){stopProg();if(TR>0&&S.on&&S.mode===1)fadeTo(s.rgb,s.bri,s.n);else{S.bri=s.bri;setStatic(s.rgb,s.n)}}
+  else{S.bri=s.bri;if(s.sp){S.speed=s.sp;send('sp',0x54,[s.sp])}if(s.m===3)setFx(s.fx);else setSnd(s.snd);send('bri',0x51,[0,s.bri])}renderAll();toast(s.n+' açıldı')}
+$('#savescn').onclick=()=>sheet(`<h3>Sahneye bir ad ver</h3><form id="sf" style="display:grid;gap:12px"><input class="field" id="sn" maxlength="30" placeholder="Örneğin: Ders çalışma" required><div class="row"><button type="button" class="go ghost" data-close>Vazgeç</button><button class="go">Kaydet</button></div></form>`);
+$('#sh').onclick=e=>{if(e.target===$('#sh')||e.target.closest('[data-close]')){$('#sh').classList.remove('on');ed=null}if(e.target.closest('[data-all]')){$('#sh').classList.remove('on');connect(true)}};
+$('#sh').addEventListener('input',e=>{if(!ed)return;const t=e.target;if(t.dataset.ci!=null)ed.cols[+t.dataset.ci]=t.value;else if(t.id==='edn')ed.name=t.value;else if(t.id==='edd'){ed.dur=+t.value;$('#edv').textContent=String(ed.dur).replace('.',',')+' sn';pct(t)}});
+$('#sh').addEventListener('click',e=>{const t=e.target.closest('button,b');if(!t)return;const d=t.dataset;
+  if(d.lt){lampTest(d.lt==='y1'?2:d.lt==='y2'?'ok':'no');return}
+  if(d.sa){$$('#scha .chip').forEach(b=>b.classList.toggle('on',b===t));return}
+  if(d.qadd){queue.push(d.qadd);store.set('queue',queue);$('#sh').classList.remove('on');renderQueue();return}
+  if(!ed)return;
+  if(d.cadd){ed.cols.push(hex(hsv(Math.random()*360)));drawEditor()}else if(d.cr!=null){e.preventDefault();ed.cols.splice(+d.cr,1);drawEditor()}else if(d.es){ed.style=d.es;drawEditor()}
+  else if(d.edel){customs=customs.filter(c=>c.id!==ed.id);store.set('anims',customs);if(prog?.aid===ed.id)stopProg();ed=null;$('#sh').classList.remove('on');fxKey='';renderFx();toast('Animasyon silindi')}});
+$('#sh').addEventListener('submit',e=>{e.preventDefault();const f=e.target.id;
+  if(f==='aef'){ed.name=ed.name.trim()||'Animasyonum';if(!ed.id){ed.id='c'+Date.now();customs.push(ed)}else customs=customs.map(c=>c.id===ed.id?ed:c);store.set('anims',customs);const id=ed.id;ed=null;$('#sh').classList.remove('on');cat='Benim';store.set('cat',cat);fxKey='';startAnim(id);toast('Animasyon kaydedildi');return}
+  if(f==='schf'){sch.push({t:$('#scht').value,a:$('#scha .on').dataset.sa,en:true,last:''});sch.sort((a,b)=>a.t.localeCompare(b.t));store.set('sch',sch);$('#sh').classList.remove('on');renderSch();toast('Zamanlama eklendi');return}
+  const n=$('#sn').value.trim();if(!n)return;
+  mine.push({n,m:S.mode,rgb:[...S.rgb],fx:S.fx,snd:S.snd,sp:S.speed,bri:S.bri,a:prog?.key==='anim'?prog.aid:undefined});store.set('scenes',mine);$('#sh').classList.remove('on');renderScn();toast('“'+n+'” kaydedildi')});
+$('#p-mod').onclick=e=>{const g=e.target.closest('[data-go]');
+  if(g){const k=g.dataset.go;if(prog&&prog.key===k){stopProg();renderAll();return}startProg(P[k]());return}
+  const tm=e.target.dataset.tm;if(tm&&prog?.key!=='timer'){tMin=+tm;store.set('tmin',tMin);renderMod()}
+  const sm=e.target.dataset.sm;if(sm&&prog?.key!=='sleep'){sMin=+sm;store.set('smin',sMin);renderMod()}
+  const fp=e.target.dataset.fp;if(fp&&prog?.key!=='focus'){fpre=fp;store.set('fp',fp);renderMod()}
+  const st=e.target.dataset.st;if(st!=null)setSleepT(+st);
+  if(e.target.closest('#schadd')){addSch();return}
+  const sd=e.target.closest('[data-sdel]');if(sd){sch.splice(+sd.dataset.sdel,1);store.set('sch',sch);renderSch();return}
+  const se=e.target.closest('[data-sen]');if(se){const s=sch[+se.dataset.sen];s.en=!s.en;store.set('sch',sch);renderSch()}};
+$('#nb').oninput=e=>{NB=+e.target.value;store.set('nb',NB);renderMod();if(prog?.key==='day')prog.tick(Date.now())};
+$('#ql').onclick=e=>{const d=e.target.closest('[data-qdel]');if(d){queue.splice(+d.dataset.qdel,1);store.set('queue',queue);if(queue.length<2&&qRun)stopQueue();renderQueue()}};
+$('#qdur').onclick=e=>{const m=e.target.dataset.qm;if(m){qMin=+m;store.set('qmin',qMin);if(qRun){stopQueue();startQueue()}renderQueue()}};
+$('#qadd').onclick=()=>sheet(`<h3>Sıraya sahne ekle</h3><div class="list">${[...BASE.map((s,i)=>['b'+i,s]),...mine.map((s,i)=>['m'+i,s])].map(([k,s])=>`<button class="li" data-qadd="${k}"><canvas class="pv" data-scn="${k}"></canvas><span><b>${esc(s.n)}</b><small>${scDesc(s)}</small></span><span></span></button>`).join('')}</div><button class="go ghost" data-close>Kapat</button>`)||watchPv();
+$('#qgo').onclick=()=>qRun?stopQueue():startQueue();
+$('#conn2').onclick=()=>connect(false);
+$('#disc').onclick=()=>{for(const d of [...devs]){d.bye=true;try{d.dev.gatt.disconnect()}catch(e){}}setTimeout(setStatus,300);toast('Bağlantı kesildi')};
+$('#ltest').onclick=()=>lampTest(1);
+$('#cord').onclick=e=>{const o=e.target.dataset.o;if(o){ORD=o;store.set('ord',o);renderSet();applyAll();toast('Renk sırası: '+o)}};
+$('#gam').onclick=()=>{GAM=!GAM;store.set('gam',GAM);renderSet();applyAll()};
+$('#cityf').onsubmit=async e=>{e.preventDefault();const q=$('#city').value.trim();if(!q)return;
+  try{const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=tr&name='+encodeURIComponent(q));const j=await r.json(),g=j.results&&j.results[0];
+    if(!g){toast('Bu isimde şehir bulunamadı');return}WX={city:g.name,lat:g.latitude,lon:g.longitude};store.set('wx',WX);$('#city').value='';await loadWx(true);toast('Şehir: '+g.name)}
+  catch(err){toast('Şehir aranamadı. İnternet bağlantısını kontrol et.')}};
+$('#m-mus').onclick=e=>{const g=e.target.closest('[data-go]');if(g){if(prog?.key==='mus'){stopProg();renderAll()}else startMusic();return}
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset,restart=prog?.key==='mus'&&(d.src||d.r);
+  if(d.src){mu.src=d.src;if(d.src==='album'&&tok)spPoll()}else if(d.n)mu.n=+d.n;else if(d.r)mu.r=d.r;else if(d.ms!=null)mu.style=+d.ms;else if(d.rc)mu.react=d.rc;else return;
+  saveMu();renderMus();if(restart){stopProg();startMusic()}};
+$('#tap').onclick=tapTempo;
+$('#np').onclick=e=>{const b=e.target.closest('[data-sp]');if(b){spCtl(b.dataset.sp);return}
+  if(e.target.closest('#nplamp')){if(prog?.key==='mus'&&mu.src==='album'){stopProg();renderAll()}else{mu.src='album';saveMu();if(prog?.key==='mus')stopProg();startMusic()}renderNP();renderMus()}};
+$('#bpm').oninput=e=>{mu.bpm=+e.target.value;saveMu();renderMus()};
+$('#tr').oninput=e=>{TR=+e.target.value;store.set('tr',TR);renderMod()};
+$('#mg').oninput=e=>{mGain=e.target.value/10;$('#mgv').textContent=mGain.toFixed(1).replace('.',',')+'×';pct(e.target)};
+$('#spgo').onclick=()=>{if(tok){tok=null;store.set('sp_tok',null);spot.track='';spot.title='';spot.img=null;spot.pal=[];spot.url='';renderNP();if(prog?.key==='mus'&&mu.src==='album')stopProg();renderMus();toast('Spotify bağlantısı kesildi')}else spLogin()};
+$('#rui').textContent=RU;$('#cid').value=cid;
+$('#cid').onchange=e=>{cid=e.target.value.trim();store.set('sp_cid',cid);tok=null;store.set('sp_tok',null);renderMus();if(cid)toast('Client ID kaydedildi')};
+setInterval(renderDay,30000);
+
+setStatus();renderAll();renderScn();watchPv();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
