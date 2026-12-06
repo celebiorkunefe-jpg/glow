@@ -367,6 +367,12 @@ details{margin:0 -16px -16px}
     <div><h3>Lamba bağlantısı</h3><p id="devs">Bağlı lamba yok.</p></div>
     <div class="row"><button class="go" id="conn2" style="flex:1">Lamba bağla</button><button class="go ghost" id="disc" style="flex:1">Bağlantıyı kes</button></div>
   </div>
+  <div class="card mod" id="m-proto">
+    <div><h3>Kontrolcü türü</h3><p>Lamba bağlı görünüyor ama renk değişmiyorsa doğru kontrolcü seçili değildir. "Kontrolcüyü bul" testi doğrusunu birkaç dokunuşla bulur.</p></div>
+    <p id="pinfo" style="margin:0;font-size:13px"></p>
+    <div class="row" id="plist"></div>
+    <button class="go" data-pt="0">Kontrolcüyü bul</button>
+  </div>
   <div class="card mod">
     <div><h3>Lamba testi</h3><p>Lambanın renkleri boyunca akıtıp akıtamadığını iki adımda dener. Lambaya zarar vermez.</p></div>
     <canvas class="pv" data-fx="1"></canvas>
@@ -388,7 +394,7 @@ details{margin:0 -16px -16px}
     <p id="wxt" style="margin:0;color:var(--ink);font-weight:600">Yükleniyor…</p>
     <form id="cityf" class="row"><input class="field" id="city" placeholder="Şehir adı" style="flex:2" aria-label="Şehir"><button class="go ghost" style="flex:1">Değiştir</button></form>
   </div>
-  <p class="note" style="text-align:center">Sürüm 8 (6 Aralık, 04:45)</p>
+  <p class="note" style="text-align:center">Sürüm 9 (6 Aralık, 05:05)</p>
 </section>
 </div>
 </div>
@@ -464,11 +470,31 @@ function fixC(c){let v=c.slice(0,3);if(GAM)v=v.map(x=>Math.round(255*Math.pow(x/
 /* ---------- Bluetooth: BanlanX SP6xx protokolü ---------- */
 const devs=[],pending=new Map();let ftimer=0;
 const pkt=(cmd,data)=>new Uint8Array([0x53,cmd,0,1,0,data.length,...data]);
-function send(key,cmd,data){if(!devs.length)return;if(cmd===0x52||cmd===0x57)data=[...fixC(data),...data.slice(3)];pending.set(key,pkt(cmd,data));if(!ftimer)ftimer=setTimeout(flush,70)}
-function flush(){ftimer=0;const list=[...pending.values()];pending.clear();for(const d of devs)for(const p of list)d.q=d.q.then(()=>write(d,p)).catch(()=>{})}
+/* BanlanX kontrolcü aileleri: komutlar her aile için farklı */
+const PROTOS={auto:'Otomatik',p6:'SP63x / SP64x (yeni)',p2:'SP611 / SP617 / SP620 / SP621',p3:'SP613 / SP614 / SP623 / SP624',p60x:'SP602 / SP608',p601:'SP601',p110:'SP105 / SP108 / SP110 (eski)'};
+let PROTO=store.get('proto','auto'),PRO=PROTO==='auto'?'p6':PROTO,lastRx='',rxCount=0;
+function detectProto(name){const n=(name||'').toUpperCase();
+  if(/SP6[34][0-9A-F]E/.test(n))return'p6';if(/SP61[17]E|SP62[01]E/.test(n))return'p2';if(/SP61[34]E|SP62[34]E/.test(n))return'p3';
+  if(/SP60[28]E/.test(n))return'p60x';if(/SP601E/.test(n))return'p601';if(/SP1[01][0-9]E/.test(n))return'p110';return null}
+function tr(cmd,data,P=PRO){const u=a=>new Uint8Array(a);
+  if(P==='p6')return[pkt(cmd,data)];
+  const on=data[0]?1:0;
+  if(cmd===0x50)return[u(P==='p2'?[0xA0,0x62,1,on]:P==='p3'?[0x0F,1,on]:P==='p60x'?[0x88,0x82,2,0xFF,on]:P==='p601'?[0xAA,0x22,2,0,on]:[0,0,0,on?0xAA:0xAB])];
+  if(cmd===0x52||cmd===0x57){const[r,g,b]=data,l=data[3]??255;
+    if(P==='p2')return[u([0xA0,0x63,1,0xBE]),u([0xA0,0x69,4,r,g,b,l])];
+    if(P==='p3')return[u([0x15,1,0x63]),u([0x13,4,r,g,b,l])];
+    if(P==='p60x')return[u([0x88,0x89,5,0xFF,r,g,b,0xFF]),u([0x88,0x85,2,0xFF,l])];
+    if(P==='p601')return[u([0xAA,0x29,5,0,r,g,b,0xFF]),u([0xAA,0x25,2,0,l])];
+    return[u([r,g,b,0x1E]),u([l,0,0,0x2A])]}
+  if(cmd===0x51){const l=data[1];return[u(P==='p2'?[0xA0,0x66,1,l]:P==='p3'?[0x12,1,l]:P==='p60x'?[0x88,0x85,2,0xFF,l]:P==='p601'?[0xAA,0x25,2,0,l]:[l,0,0,0x2A])]}
+  if(cmd===0x02){const q=P==='p2'?[0xA0,0x70,0]:P==='p3'?[0x1D,0]:P==='p60x'?[0x88,0x8F,0]:P==='p601'?[0xAA,0x2F,0]:null;return q?[u(q)]:null}
+  return null}
+function send(key,cmd,data){if(!devs.length)return;if(cmd===0x52||cmd===0x57)data=[...fixC(data),...data.slice(3)];const ps=tr(cmd,data);if(!ps)return;pending.set(key,ps);if(!ftimer)ftimer=setTimeout(flush,70)}
+function flush(){ftimer=0;const list=[...pending.values()].flat();pending.clear();for(const d of devs)for(const p of list)d.q=d.q.then(()=>write(d,p)).catch(()=>{})}
+function rawSend(P,cmd,data){if(cmd===0x52)data=[...fixC(data),...data.slice(3)];const ps=tr(cmd,data,P)||[];for(const d of devs)for(const p of ps)d.q=d.q.then(()=>write(d,p)).catch(()=>{})}
 function write(d,p){if(!d.ch||!d.dev.gatt.connected)return Promise.resolve();
   return d.ch.properties.write&&d.ch.writeValueWithResponse?d.ch.writeValueWithResponse(p):d.ch.writeValueWithoutResponse?d.ch.writeValueWithoutResponse(p):d.ch.writeValue(p)}
-function onNote(d,e){const v=new Uint8Array(e.target.value.buffer);
+function onNote(d,e){const v=new Uint8Array(e.target.value.buffer);rxCount++;lastRx=[...v].map(x=>x.toString(16).padStart(2,'0')).join(' ');if(PRO!=='p6'){renderProto();return}
   if(v[0]===0x53&&(!d.buf||d.buf.length>=d.need)){d.buf=[...v];d.need=v[5]+6}else if(d.buf)d.buf.push(...v);
   if(d.buf&&d.buf.length>=d.need){parse(d.buf);d.buf=null}}
 function parse(b){if(b[1]!==2||b[2]!==0||b.length<52||prog)return;
@@ -488,7 +514,10 @@ async function connect(all){
   if(!dev)return;
   if(devs.some(d=>d.dev.id===dev.id)){toast('Bu lamba zaten bağlı');return}
   const d={dev,ch:null,q:Promise.resolve(),buf:null,need:0};setStatus('Bağlanıyor…');
-  try{await attach(d);devs.push(d);dev.addEventListener('gattserverdisconnected',()=>lost(d));setStatus();toast((dev.name||'Lamba')+' bağlandı');d.q=d.q.then(()=>write(d,pkt(2,[1])))}
+  try{await attach(d);devs.push(d);dev.addEventListener('gattserverdisconnected',()=>lost(d));setStatus();toast((dev.name||'Lamba')+' bağlandı');
+    if(PROTO==='auto'){const g=detectProto(dev.name);if(g)PRO=g}renderProto();
+    const rx0=rxCount;for(const p of tr(2,[1])||[])d.q=d.q.then(()=>write(d,p));
+    setTimeout(()=>{if(rxCount===rx0&&PROTO==='auto'&&!detectProto(dev.name))sheet(`<h3>Lamba cevap vermiyor</h3><p>Bağlantı kuruldu ama lamba bu uygulamanın komut dilini tanımıyor olabilir. Kısa bir testle lambanın hangi BanlanX kontrolcüsünü kullandığını bulalım: lamba sırayla farklı renklere boyanacak, sen sadece rengi değişince söyleyeceksin.</p><div class="row"><button class="go ghost" data-close>Sonra</button><button class="go" data-pt="0">Testi başlat</button></div>`)},3000)}
   catch(e){setStatus();toast('Bağlanamadı. Lamba açık ve yakında mı?')}}
 const U=s=>`0000${s}-0000-1000-8000-00805f9b34fb`,SV=[U('ffe0'),U('e0ff')],CH=U('ffe1');
 function showBtErr(m){sheet(`<h3>Bluetooth'a ulaşılamadı</h3><p>Şunları sırayla kontrol et:</p><ol><li>iPhone'da <b>Ayarlar → Bluefy → Bluetooth</b> açık olsun.</li><li>Denetim Merkezi'nde Bluetooth açık olsun.</li><li>BanlanX uygulaması tamamen kapalı olsun.</li><li>Bluefy'ı kapatıp yeniden aç, sonra tekrar Bağlan'a dokun.</li></ol><p style="font-size:13px">Hata ayrıntısı: ${esc(m)}</p><div class="row"><button class="go ghost" data-close>Kapat</button><button class="go" data-all>Tekrar dene</button></div>`)}
@@ -507,7 +536,7 @@ function setStatus(t){const c=devs.length;$('#dot').classList.toggle('on',c>0&&!
 function setPower(on){if(!on){stopProg();if(!qAuto&&qRun)stopQueue()}S.on=on;send('pw',0x50,[on?1:0]);renderTop();save()}
 function setStatic(rgb,name,fade){if(!qAuto&&qRun)stopQueue();stopProg();if(fade&&TR>0&&S.on&&S.mode===1){fadeTo(rgb,S.bri,name);return}
   S.mode=1;S.rgb=rgb;S.name=name||'Özel renk';send('mode',0x53,[1,1]);send('rgb',0x52,[...rgb,S.bri]);if(!S.on)setPower(true);renderAll();save()}
-function setFx(id){if(!qAuto&&qRun)stopQueue();stopProg();S.mode=3;S.fx=id;send('mode',0x53,[3,id]);if(!S.on)setPower(true);renderAll();save()}
+function setFx(id){if(PRO!=='p6'&&devs.length)toast('Bu kontrolcüde lambanın kendi efektleri henüz yok; Atmosfer animasyonları çalışır');if(!qAuto&&qRun)stopQueue();stopProg();S.mode=3;S.fx=id;send('mode',0x53,[3,id]);if(!S.on)setPower(true);renderAll();save()}
 function setSnd(id){if(!qAuto&&qRun)stopQueue();stopProg();S.mode=5;S.snd=id;send('mode',0x53,[5,id]);if(SND[id-1].colorable)send('fc',0x57,S.rgb);if(!S.on)setPower(true);renderAll();save()}
 function setBri(v){S.bri=v;if(S.mode===1)send('rgb',0x52,[...S.rgb,v]);else send('bri',0x51,[0,v]);renderTop();save()}
 function applyAll(){send('pw',0x50,[S.on?1:0]);
@@ -640,7 +669,7 @@ let mine=store.get('scenes',[]);
 const scnById=k=>k[0]==='b'?BASE[+k.slice(1)]:mine[+k.slice(1)];
 function renderScn(){renderQueue();$('#scn').innerHTML=[...BASE.map((s,i)=>['b'+i,s]),...mine.map((s,i)=>['m'+i,s])].map(([k,s])=>`<button class="li" data-k="${k}"><canvas class="pv" data-scn="${k}"></canvas><span><b>${esc(s.n)}</b><small>${scDesc(s)}</small></span>${k[0]==='m'?`<b class="x" data-del="${k.slice(1)}" role="button" aria-label="Sahneyi sil">×</b>`:'<span></span>'}</button>`).join('');watchPv()}
 const scDesc=s=>s.a?(animById(s.a)?.name||'Animasyon'):s.m===1?'Sabit renk':s.m===5?'Müzik: '+SND[s.snd-1].name:FX[s.fx-1].name;
-function renderAll(){renderTop();renderSw();renderFx();renderSnd();renderMod();renderSet()}
+function renderAll(){renderTop();renderSw();renderFx();renderSnd();renderMod();renderSet();renderProto()}
 let tid;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tid);tid=setTimeout(()=>e.classList.remove('on'),2400)}
 function sheet(h){$('#shc').innerHTML=h;$('#sh').classList.add('on')}
 function showHelp(){sheet(`<h3>Bu tarayıcı Bluetooth'a erişemiyor</h3><p>iPhone'da Safari ve Chrome lambaya bağlanamaz. Bunun yerine:</p><ol><li>App Store'dan ücretsiz <b>Bluefy</b> tarayıcısını indir.</li><li>Bu sayfanın adresini Bluefy'da aç.</li><li>Bluetooth izni ver ve <b>Bağlan</b>'a dokun.</li></ol><div class="row"><button class="go" data-close>Tamam</button></div>`)}
@@ -917,6 +946,15 @@ function lampTest(step){
   else if(step==='ok')sheet(`<h3>Lamban tam uyumlu</h3><p>Her piksel ayrı yanabiliyor; 146 efektin hepsi lambada çalışır.</p><div class="row"><button class="go" data-close>Tamam</button></div>`);
   else sheet(`<h3>Efektler tam görünmüyor</h3><p>Lamba ya bağlı değil ya da resmi BanlanX uygulamasında lamba tipi farklı ayarlanmış. Önce bağlantıyı kontrol et; sorun sürerse BanlanX uygulamasında ışık tipini “SPI RGB” yap ya da bana yaz.</p><div class="row"><button class="go" data-close>Tamam</button></div>`)}
 
+/* kontrolcü bulma testi */
+const PTEST=[['p6','kırmızı',[255,0,0]],['p2','yeşil',[0,255,0]],['p3','mavi',[0,0,255]],['p110','mor',[180,0,255]],['p601','sarı',[255,200,0]],['p60x','turkuaz',[0,220,255]]];
+function renderProto(){const d=devs[0];
+  $('#pinfo').textContent=d?`Bağlı cihaz: ${d.dev.name||'adsız'}. Kullanılan: ${PROTOS[PRO]}${PROTO==='auto'?' (otomatik)':''}. Lambadan gelen veri: ${rxCount?lastRx.slice(0,60):'henüz yok'}`:'Önce lambaya bağlan.';
+  $('#plist').innerHTML=Object.entries(PROTOS).map(([k,n])=>`<button class="chip ${k===PROTO?'on':''}" data-pr="${k}">${n}</button>`).join('')}
+function protoStep(i){if(!devs.length){toast('Önce lambaya bağlan');return}
+  if(i>=PTEST.length){sheet(`<h3>Hiçbiri tutmadı</h3><p>Lamba hiçbir renge dönmediyse Ayarlar'daki "Kontrolcü türü" kartının ekran görüntüsünü bana gönder; oradaki cihaz adı ve gelen veri hangi kontrolcü olduğunu gösterir.</p><div class="row"><button class="go" data-close>Tamam</button></div>`);return}
+  const[P,cn,rgb]=PTEST[i];rawSend(P,0x50,[1]);rawSend(P,0x52,[...rgb,255]);
+  sheet(`<h3>Kontrolcü testi ${i+1}/${PTEST.length}</h3><p>Lamba şimdi <b>${cn}</b> renge döndü mü? Birkaç saniye bekle, sonra cevap ver.</p><div class="row"><button class="go ghost" data-pn="${i}">Hayır</button><button class="go" data-py="${i}">Evet, ${cn} oldu</button></div>`)}
 /* ---------- Olaylar ---------- */
 $('#cbtn').onclick=()=>connect(false);
 $('#pw').onclick=()=>setPower(!S.on);
@@ -951,6 +989,9 @@ $('#sh').onclick=e=>{if(e.target===$('#sh')||e.target.closest('[data-close]')){$
 $('#sh').addEventListener('input',e=>{if(!ed)return;const t=e.target;if(t.dataset.ci!=null)ed.cols[+t.dataset.ci]=t.value;else if(t.id==='edn')ed.name=t.value;else if(t.id==='edd'){ed.dur=+t.value;$('#edv').textContent=String(ed.dur).replace('.',',')+' sn';pct(t)}});
 $('#sh').addEventListener('click',e=>{const t=e.target.closest('button,b');if(!t)return;const d=t.dataset;
   if(d.lt){lampTest(d.lt==='y1'?2:d.lt==='y2'?'ok':'no');return}
+  if(d.pt!=null){protoStep(+d.pt);return}
+  if(d.pn!=null){protoStep(+d.pn+1);return}
+  if(d.py!=null){PROTO=PRO=PTEST[+d.py][0];store.set('proto',PROTO);renderProto();$('#sh').classList.remove('on');applyAll();toast('Kontrolcü bulundu: '+PROTOS[PRO]);return}
   if(d.sa){$$('#scha .chip').forEach(b=>b.classList.toggle('on',b===t));return}
   if(d.qadd){queue.push(d.qadd);store.set('queue',queue);$('#sh').classList.remove('on');renderQueue();return}
   if(!ed)return;
@@ -978,6 +1019,8 @@ $('#qgo').onclick=()=>qRun?stopQueue():startQueue();
 $('#conn2').onclick=()=>connect(false);
 $('#disc').onclick=()=>{for(const d of [...devs]){d.bye=true;try{d.dev.gatt.disconnect()}catch(e){}}setTimeout(setStatus,300);toast('Bağlantı kesildi')};
 $('#ltest').onclick=()=>lampTest(1);
+$('#m-proto').onclick=e=>{const b=e.target.closest('[data-pr]');if(b){PROTO=b.dataset.pr;PRO=PROTO==='auto'?(detectProto(devs[0]?.dev.name)||'p6'):PROTO;store.set('proto',PROTO);renderProto();applyAll();toast('Kontrolcü: '+PROTOS[PROTO]);return}
+  if(e.target.closest('[data-pt]'))protoStep(0)};
 $('#cord').onclick=e=>{const o=e.target.dataset.o;if(o){ORD=o;store.set('ord',o);renderSet();applyAll();toast('Renk sırası: '+o)}};
 $('#gam').onclick=()=>{GAM=!GAM;store.set('gam',GAM);renderSet();applyAll()};
 $('#cityf').onsubmit=async e=>{e.preventDefault();const q=$('#city').value.trim();if(!q)return;
