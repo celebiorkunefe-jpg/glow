@@ -479,16 +479,22 @@ function parse(b){if(b[1]!==2||b[2]!==0||b.length<52||prog)return;
 async function connect(all){
   if(!navigator.bluetooth){showHelp();return}
   let dev;
-  try{dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[0xffe0,0xe0ff]}:{filters:[{services:[0xffe0]},{services:[0xe0ff]},{namePrefix:'SP'}],optionalServices:[0xffe0,0xe0ff]})}
-  catch(e){if(e.name!=='NotFoundError')toast('Cihaz seçilemedi: '+e.message);else if(!all)showMissing();return}
+  const pick=a=>navigator.bluetooth.requestDevice(a?{acceptAllDevices:true,optionalServices:SV}:{filters:[{services:[SV[0]]},{services:[SV[1]]},{namePrefix:'SP'}],optionalServices:SV});
+  const txt=e=>(e&&(e.message||e.name))||String(e),cancel=e=>e&&(e.name==='NotFoundError'&&/cancel/i.test(txt(e))||/cancel|iptal|abort/i.test(txt(e)));
+  try{dev=await pick(all)}
+  catch(e){if(cancel(e))return;
+    if(!all){try{dev=await pick(true)}catch(e2){if(!cancel(e2))showBtErr(txt(e2));return}}else{showBtErr(txt(e));return}}
+  if(!dev)return;
   if(devs.some(d=>d.dev.id===dev.id)){toast('Bu lamba zaten bağlı');return}
   const d={dev,ch:null,q:Promise.resolve(),buf:null,need:0};setStatus('Bağlanıyor…');
   try{await attach(d);devs.push(d);dev.addEventListener('gattserverdisconnected',()=>lost(d));setStatus();toast((dev.name||'Lamba')+' bağlandı');d.q=d.q.then(()=>write(d,pkt(2,[1])))}
   catch(e){setStatus();toast('Bağlanamadı. Lamba açık ve yakında mı?')}}
+const U=s=>`0000${s}-0000-1000-8000-00805f9b34fb`,SV=[U('ffe0'),U('e0ff')],CH=U('ffe1');
+function showBtErr(m){sheet(`<h3>Bluetooth'a ulaşılamadı</h3><p>Şunları sırayla kontrol et:</p><ol><li>iPhone'da <b>Ayarlar → Bluefy → Bluetooth</b> açık olsun.</li><li>Denetim Merkezi'nde Bluetooth açık olsun.</li><li>BanlanX uygulaması tamamen kapalı olsun.</li><li>Bluefy'ı kapatıp yeniden aç, sonra tekrar Bağlan'a dokun.</li></ol><p style="font-size:13px">Hata ayrıntısı: ${esc(m)}</p><div class="row"><button class="go ghost" data-close>Kapat</button><button class="go" data-all>Tekrar dene</button></div>`)}
 async function attach(d){const g=await d.dev.gatt.connect();let svc;
-  for(const u of [0xffe0,0xe0ff]){try{svc=await g.getPrimaryService(u);break}catch(e){}}
+  for(const u of SV){try{svc=await g.getPrimaryService(u);break}catch(e){}}
   if(!svc)throw new Error('Lamba servisi bulunamadı');
-  d.ch=await svc.getCharacteristic(0xffe1);
+  d.ch=await svc.getCharacteristic(CH);
   if(d.ch.properties.notify){await d.ch.startNotifications();d.ch.addEventListener('characteristicvaluechanged',e=>onNote(d,e))}}
 async function lost(d){if(d.bye){devs.splice(devs.indexOf(d),1);setStatus();return}setStatus('Yeniden bağlanıyor…');
   try{await attach(d);setStatus();applyAll()}catch(e){devs.splice(devs.indexOf(d),1);setStatus();toast((d.dev.name||'Lamba')+' bağlantısı koptu')}}
